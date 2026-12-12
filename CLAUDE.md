@@ -9,7 +9,6 @@ Violin Tuner is a static website, hosted on Github Pages, which provides a simpl
 - Since it's deployed through Github Pages, it only contains static page content. The static files should contain simple, easy-to-read HTML, basic Javascript (but as required for sound generation and processing) and CSS.
 - The styling should match the appearance of its sister projects, for example the Practice Roulette project hosted at git@github.com:adevine/practice-roulette.git and deployed to https://www.alexdevine.com/practice-roulette/.
 
-
 ## Principles
 
 - Again, simple, static structure. HTML content is 4-spaced indented, with appropriate comments.
