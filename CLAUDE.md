@@ -20,3 +20,15 @@ Violin Tuner is a static website, hosted on Github Pages, which provides a simpl
 ## Status
 
 Track current updates and next steps here in this section.
+
+### Done: violin tuner (2026-12-12, tested locally in a browser)
+
+- Everything is in a single static page, index.html, with no libraries. The microphone is read with the Web Audio API (echo cancellation, noise suppression and automatic volume turned off, as they distort instruments).
+- Pitch detection is a hand-written McLeod Pitch Method (`detectPitch()`), checked about 25 times a second on about 45 ms of sound, then smoothed with the median of the last 5 readings. Tested against generated violin-like tones (44.1 and 48 kHz, weak fundamentals, noise): accurate to within half a cent.
+- Strings are tuned in pure fifths from A = 440 Hz: G = A * 4/9, D = A * 2/3, E = A * 3/2. Within 5 cents counts as in tune (green).
+- Auto mode compares the note to the nearest string, or the user can click a string to tune only that one.
+
+### Next steps
+
+- Metronome.
+- Possibly: a setting for the reference pitch (e.g. 442 Hz), playing a reference tone, and other instruments (viola and cello need a lower `MIN_FREQUENCY`).

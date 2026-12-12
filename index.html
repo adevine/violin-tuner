@@ -4,10 +4,688 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Violin Tuner</title>
+    <style>
+        /* ── Colors used throughout the page (the same as Practice Roulette) ── */
+        :root {
+            --green: #4caf50;
+            --green-hover: #45a049;
+            --blue: #3498db;
+            --blue-hover: #2980b9;
+            --red: #e74c3c;
+            --red-hover: #c0392b;
+            --dial-background: #e6e6e6;
+            --dial-marks: #999;
+        }
+
+        /* ── Page and header ─────────────────────────────────────────────── */
+        body {
+            font-family: 'Helvetica Neue', sans-serif;
+            background-color: #f7f7f7;
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            background-color: var(--green);
+        }
+        h1 {
+            color: white;
+            padding: 20px;
+            margin: 0;
+            text-align: center;
+        }
+
+        /* ── Main card holding the tuner ─────────────────────────────────── */
+        .container {
+            width: 80%;
+            margin: 20px auto;
+            max-width: 700px;
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+        }
+        .instructions {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        /* ── Buttons ─────────────────────────────────────────────────────── */
+        button {
+            cursor: pointer;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            transition: background-color 0.3s;
+        }
+        .start-row {
+            text-align: center;
+        }
+        #startBtn {
+            background-color: var(--green);
+            font-size: 1.1em;
+            padding: 12px 24px;
+        }
+        #startBtn:hover {
+            background-color: var(--green-hover);
+        }
+        /* while the tuner is running, the start button becomes a red stop button */
+        #startBtn.running {
+            background-color: var(--red);
+        }
+        #startBtn.running:hover {
+            background-color: var(--red-hover);
+        }
+        /* error messages, e.g. when microphone access is blocked */
+        #message {
+            text-align: center;
+            color: var(--red);
+            min-height: 1.2em;
+        }
+
+        /* ── The dial ────────────────────────────────────────────────────── */
+        #dial {
+            display: block;
+            width: 100%;
+            max-width: 420px;
+            margin: 0 auto;
+        }
+        #dial .scale {
+            fill: none;
+            stroke: var(--dial-background);
+            stroke-width: 14;
+        }
+        #dial .in-tune-zone {
+            fill: none;
+            stroke: var(--green);
+            stroke-width: 14;
+        }
+        #dial .tick {
+            stroke: var(--dial-marks);
+            stroke-width: 2;
+        }
+        #dial .label {
+            fill: #666;
+            font-size: 13px;
+            text-anchor: middle;
+        }
+        #dial .flat-sharp {
+            fill: #666;
+            font-size: 22px;
+            text-anchor: middle;
+        }
+        /* the needle turns around the dial's center point (see DIAL_CENTER_X and DIAL_CENTER_Y in the script) */
+        #needle {
+            transform-origin: 150px 170px;
+            transition: transform 0.15s ease-out, opacity 0.3s;
+            stroke: var(--red);
+            fill: var(--red);
+        }
+        #needle.in-tune {
+            stroke: var(--green);
+            fill: var(--green);
+        }
+        /* when no note is being heard, the needle rests in the middle, faded out */
+        #needle.idle {
+            stroke: #bbb;
+            fill: #bbb;
+            opacity: 0.6;
+        }
+
+        /* ── The reading below the dial: note name, cents and frequency ─── */
+        #reading {
+            text-align: center;
+            color: #333;
+            margin-top: 6px;
+        }
+        #noteName {
+            display: inline-block;
+            width: 64px;
+            height: 64px;
+            line-height: 64px;
+            border-radius: 50%;
+            font-size: 2.2em;
+            font-weight: bold;
+            color: white;
+            background-color: #bbb;
+            transition: background-color 0.2s;
+        }
+        #noteName.out-of-tune {
+            background-color: var(--red);
+        }
+        #noteName.in-tune {
+            background-color: var(--green);
+        }
+        #hint {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin: 10px 0 4px;
+            min-height: 1.2em;
+        }
+        #details {
+            color: #888;
+            min-height: 1.2em;
+        }
+
+        /* ── String buttons: Auto, G, D, A and E ─────────────────────────── */
+        .string-buttons {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+            border-top: 1px solid #ddd;
+            padding-top: 15px;
+        }
+        .string-btn {
+            min-width: 64px;
+            background-color: white;
+            color: var(--blue);
+            border: 2px solid var(--blue);
+            font-size: 1.1em;
+            font-weight: bold;
+            line-height: 1.2;
+        }
+        .string-btn:hover {
+            background-color: #eaf4fb;
+        }
+        .string-btn small {
+            display: block;
+            font-size: 0.65em;
+            font-weight: normal;
+        }
+        /* the selected button: either Auto, or the string the tuner is locked to */
+        .string-btn.selected,
+        .string-btn.selected:hover {
+            background-color: var(--blue);
+            color: white;
+        }
+        /* in Auto mode, the string that is currently being heard */
+        .string-btn.heard {
+            border-color: var(--green);
+            box-shadow: 0 0 0 2px var(--green);
+        }
+        .string-help {
+            text-align: center;
+            color: #888;
+            font-size: 0.85em;
+            margin-bottom: 0;
+        }
+
+        /* ── Footer ──────────────────────────────────────────────────────── */
+        footer {
+            text-align: center;
+            padding: 16px;
+            font-size: 0.75em;
+            color: #888;
+        }
+
+        /* ── Phones ──────────────────────────────────────────────────────── */
+        @media (max-width: 500px) {
+            .container {
+                width: auto;
+                margin: 12px;
+                padding: 15px;
+            }
+            .string-btn {
+                min-width: 52px;
+                padding: 8px 10px;
+            }
+        }
+    </style>
 </head>
 <body>
     <header>
         <h1>Violin Tuner</h1>
     </header>
+    <div class="container">
+        <p class="instructions">
+            Click "Start listening" and allow microphone access, then play one open string at a time.<br/>
+            The needle shows how far the string is from its correct pitch, and turns green when it is in tune.
+        </p>
+
+        <div class="start-row">
+            <!-- note the text and color of this button are changed in startTuner() and stopTuner() -->
+            <button id="startBtn" onclick="toggleTuner()">Start listening</button>
+        </div>
+        <p id="message" role="alert"></p>
+
+        <!-- the dial: the scale, tick marks and labels are drawn by drawDial(), the needle is turned by showNeedle() -->
+        <svg id="dial" viewBox="0 0 300 185" aria-hidden="true">
+            <g id="dialMarks"></g>
+            <g id="needle" class="idle">
+                <line x1="150" y1="170" x2="150" y2="42" stroke-width="4" stroke-linecap="round"></line>
+                <circle cx="150" cy="170" r="8"></circle>
+            </g>
+        </svg>
+
+        <div id="reading" aria-live="polite">
+            <div id="noteName">-</div>
+            <div id="hint"></div>
+            <div id="details"></div>
+        </div>
+
+        <!-- string buttons: Auto picks whichever string is closest to the note being played, or click a string to
+             tune only that string. The target frequencies are filled in by showTargetFrequencies(). -->
+        <div class="string-buttons">
+            <button class="string-btn selected" data-string="auto" onclick="selectString('auto')">Auto<small>&nbsp;</small></button>
+            <button class="string-btn" data-string="G" onclick="selectString('G')">G<small></small></button>
+            <button class="string-btn" data-string="D" onclick="selectString('D')">D<small></small></button>
+            <button class="string-btn" data-string="A" onclick="selectString('A')">A<small></small></button>
+            <button class="string-btn" data-string="E" onclick="selectString('E')">E<small></small></button>
+        </div>
+        <p class="string-help">Strings are tuned in pure fifths from A = 440 Hz.</p>
+    </div>
+
+    <footer>
+        Your microphone audio is analyzed in your browser only. It is never recorded or sent anywhere.
+    </footer>
+
+    <script>
+        // ── Settings ─────────────────────────────────────────────────────────
+
+        // the reference pitch for the A string, in Hz
+        const REFERENCE_A = 440;
+
+        // the violin's open strings, tuned in pure (just intonation) fifths from the A string: each string is 3/2 the
+        // frequency of the string below it. So E = A * 3/2, D = A * 2/3, and G = D * 2/3 = A * 4/9.
+        const STRINGS = [
+            { name: 'G', frequency: REFERENCE_A * 4 / 9 },
+            { name: 'D', frequency: REFERENCE_A * 2 / 3 },
+            { name: 'A', frequency: REFERENCE_A },
+            { name: 'E', frequency: REFERENCE_A * 3 / 2 }
+        ];
+
+        // a string within this many cents (hundredths of a semitone) of its target counts as in tune, and turns green
+        const IN_TUNE_CENTS = 5;
+
+        // the dial shows from -DIAL_RANGE_CENTS (left end) to +DIAL_RANGE_CENTS (right end)
+        const DIAL_RANGE_CENTS = 50;
+        // the left and right ends of the dial are this many degrees either side of straight up
+        const DIAL_ANGLE = 60;
+        // the point the needle turns around, in the dial's SVG coordinates (also used in the #needle CSS)
+        const DIAL_CENTER_X = 150;
+        const DIAL_CENTER_Y = 170;
+        const DIAL_RADIUS = 133;
+
+        // the lowest and highest frequencies the pitch detection looks for, in Hz. These comfortably cover the
+        // violin's open strings, even when badly out of tune. (A viola or cello would need a lower minimum.)
+        const MIN_FREQUENCY = 100;
+        const MAX_FREQUENCY = 1500;
+
+        // sounds quieter than this (root mean square of the samples, from 0 to 1) are treated as silence
+        const MIN_VOLUME = 0.005;
+        // how clearly a sound must repeat (from 0 to 1) to count as a note rather than noise
+        const MIN_CLARITY = 0.85;
+
+        // how often to check the pitch, in milliseconds
+        const ANALYZE_INTERVAL_MS = 40;
+        // how many recent pitch readings to smooth over (using their median), so the needle doesn't jitter
+        const SMOOTHING_READINGS = 5;
+        // after this long without hearing a note, in milliseconds, the dial goes back to its resting state
+        const HOLD_MS = 1000;
+
+        // ── State ────────────────────────────────────────────────────────────
+
+        let audioContext = null;     // the Web Audio context, while the tuner is running
+        let microphoneStream = null; // the microphone stream, while the tuner is running
+        let analyser = null;         // gives us the latest microphone samples
+        let samples = null;          // buffer the samples are copied into
+        let analyzeTimer = null;     // the setInterval timer that calls analyze()
+        let recentFrequencies = [];  // the most recent pitch readings, for smoothing
+        let lastHeardTime = 0;       // when a note was last heard, from performance.now()
+        let selectedString = 'auto'; // 'auto', or the name of the string to tune ('G', 'D', 'A' or 'E')
+
+        // ── Starting and stopping the tuner ──────────────────────────────────
+
+        function toggleTuner() {
+            if (audioContext) {
+                stopTuner();
+            } else {
+                startTuner();
+            }
+        }
+
+        async function startTuner() {
+            showMessage('');
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showMessage('This browser can\'t use the microphone here. Please open this page over https in an up to date browser.');
+                return;
+            }
+
+            // the audio context is created straight away in the click handler, as some browsers (like Safari on
+            // iPhones) only allow audio to start in direct response to a click
+            audioContext = new AudioContext();
+            const startBtn = document.getElementById('startBtn');
+            startBtn.textContent = 'Stop listening';
+            startBtn.classList.add('running');
+
+            try {
+                // echo cancellation, noise suppression and automatic volume are all turned off, as they are designed
+                // for voices and can distort the sound of an instrument
+                microphoneStream = await navigator.mediaDevices.getUserMedia({
+                    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+                });
+            } catch (error) {
+                stopTuner();
+                if (error.name === 'NotAllowedError') {
+                    showMessage('Microphone access was blocked. Please allow microphone access for this site in your browser settings, then try again.');
+                } else if (error.name === 'NotFoundError') {
+                    showMessage('No microphone was found. Please connect a microphone and try again.');
+                } else {
+                    showMessage('The microphone could not be started (' + error.message + ').');
+                }
+                return;
+            }
+
+            // the user may have clicked Stop while the browser was asking for permission
+            if (!audioContext) {
+                microphoneStream.getTracks().forEach(track => track.stop());
+                microphoneStream = null;
+                return;
+            }
+
+            await audioContext.resume();
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 2048; // the number of samples analyzed each time, about 45 milliseconds of sound
+            audioContext.createMediaStreamSource(microphoneStream).connect(analyser);
+            samples = new Float32Array(analyser.fftSize);
+            recentFrequencies = [];
+            analyzeTimer = setInterval(analyze, ANALYZE_INTERVAL_MS);
+        }
+
+        function stopTuner() {
+            clearInterval(analyzeTimer);
+            analyzeTimer = null;
+            if (microphoneStream) {
+                microphoneStream.getTracks().forEach(track => track.stop());
+                microphoneStream = null;
+            }
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+            analyser = null;
+            const startBtn = document.getElementById('startBtn');
+            startBtn.textContent = 'Start listening';
+            startBtn.classList.remove('running');
+            showIdle();
+        }
+
+        // ── Listening to the microphone ──────────────────────────────────────
+
+        // called every ANALYZE_INTERVAL_MS while the tuner is running: finds the pitch being played and shows it
+        function analyze() {
+            analyser.getFloatTimeDomainData(samples);
+            const frequency = detectPitch(samples, audioContext.sampleRate);
+            const now = performance.now();
+
+            if (frequency === null) {
+                // no clear note: keep showing the last reading for a moment, so the dial doesn't flicker during bow
+                // changes, then go back to the resting state
+                if (now - lastHeardTime > HOLD_MS) {
+                    recentFrequencies = [];
+                    showIdle();
+                }
+                return;
+            }
+
+            lastHeardTime = now;
+            recentFrequencies.push(frequency);
+            if (recentFrequencies.length > SMOOTHING_READINGS) {
+                recentFrequencies.shift();
+            }
+            const smoothedFrequency = median(recentFrequencies);
+
+            const target = selectedString === 'auto'
+                ? nearestString(smoothedFrequency)
+                : STRINGS.find(string => string.name === selectedString);
+            const cents = 1200 * Math.log2(smoothedFrequency / target.frequency);
+            showReading(target, smoothedFrequency, cents);
+        }
+
+        // Finds the pitch (in Hz) of the sound in samples, or returns null if there is no clear note.
+        //
+        // This uses the McLeod Pitch Method (Philip McLeod and Geoff Wyvill, "A Smarter Way to Find Pitch", 2005).
+        // It compares the sound with copies of itself shifted later in time by different amounts (the "lag"). A
+        // note repeats itself every period, so the copy shifted by exactly one period lines up best with the
+        // original, and the frequency is 1 / period. The comparison is normalized to between -1 and 1, so we can
+        // tell how clearly the sound repeats, and ignore noise.
+        function detectPitch(samples, sampleRate) {
+            const size = samples.length;
+
+            // treat quiet sounds as silence
+            let sumOfSquares = 0;
+            for (let i = 0; i < size; i++) {
+                sumOfSquares += samples[i] * samples[i];
+            }
+            if (Math.sqrt(sumOfSquares / size) < MIN_VOLUME) {
+                return null;
+            }
+
+            // the range of lags (in samples) that covers MIN_FREQUENCY to MAX_FREQUENCY
+            const minLag = Math.floor(sampleRate / MAX_FREQUENCY);
+            const maxLag = Math.ceil(sampleRate / MIN_FREQUENCY);
+
+            // similarity[lag] is how well the sound lines up with itself shifted by lag samples, from -1 to 1
+            // (the "normalized square difference function" in the paper)
+            const similarity = new Float32Array(maxLag + 2);
+            // energy is the sum of the squares of both overlapping parts. It starts as twice the sum of squares of
+            // all the samples, and each lag step removes one sample from each end of the overlap.
+            let energy = 2 * sumOfSquares;
+            for (let lag = 0; lag <= maxLag + 1; lag++) {
+                let product = 0;
+                for (let i = 0; i < size - lag; i++) {
+                    product += samples[i] * samples[i + lag];
+                }
+                similarity[lag] = energy > 0 ? 2 * product / energy : 0;
+                energy -= samples[size - 1 - lag] * samples[size - 1 - lag] + samples[lag] * samples[lag];
+            }
+
+            // the sound always lines up perfectly with itself at lag 0, so skip past that first hump
+            let lag = 1;
+            while (lag <= maxLag && similarity[lag] > 0) {
+                lag++;
+            }
+
+            // find the highest point of each later hump above zero: these are the candidate periods
+            const peaks = [];
+            let bestInHump = -1;
+            for (; lag <= maxLag; lag++) {
+                if (similarity[lag] > 0) {
+                    if (bestInHump < 0 || similarity[lag] > similarity[bestInHump]) {
+                        bestInHump = lag;
+                    }
+                } else if (bestInHump >= 0) {
+                    if (bestInHump >= minLag) {
+                        peaks.push(bestInHump);
+                    }
+                    bestInHump = -1;
+                }
+            }
+            if (peaks.length === 0) {
+                return null;
+            }
+
+            // multiples of the period (lower octaves) line up nearly as well as the period itself, so rather than
+            // taking the highest peak, take the first peak that is nearly as high as the highest one
+            const highest = Math.max(...peaks.map(peak => similarity[peak]));
+            const period = peaks.find(peak => similarity[peak] >= 0.9 * highest);
+            if (similarity[period] < MIN_CLARITY) {
+                return null;
+            }
+
+            // the true period usually falls between two samples: fit a parabola through the peak and its neighbors
+            // to estimate where the real top is
+            const before = similarity[period - 1];
+            const at = similarity[period];
+            const after = similarity[period + 1];
+            const curve = before - 2 * at + after;
+            const shift = curve === 0 ? 0 : (before - after) / (2 * curve);
+            return sampleRate / (period + shift);
+        }
+
+        // ── Helpers ──────────────────────────────────────────────────────────
+
+        // the middle value of a list of numbers, which ignores the odd stray reading better than an average would
+        function median(numbers) {
+            const sorted = [...numbers].sort((a, b) => a - b);
+            const middle = Math.floor(sorted.length / 2);
+            return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+        }
+
+        // the string whose target frequency is closest to frequency (measured in cents, not Hz, to match how we hear)
+        function nearestString(frequency) {
+            let nearest = STRINGS[0];
+            for (const string of STRINGS) {
+                if (Math.abs(Math.log2(frequency / string.frequency)) < Math.abs(Math.log2(frequency / nearest.frequency))) {
+                    nearest = string;
+                }
+            }
+            return nearest;
+        }
+
+        // a point on the dial at the given distance from its center, and angle in degrees from straight up
+        function dialPoint(radius, angle) {
+            const radians = angle * Math.PI / 180;
+            return {
+                x: DIAL_CENTER_X + radius * Math.sin(radians),
+                y: DIAL_CENTER_Y - radius * Math.cos(radians)
+            };
+        }
+
+        // the angle of the needle, in degrees from straight up, for a number of cents
+        function centsToAngle(cents) {
+            return cents / DIAL_RANGE_CENTS * DIAL_ANGLE;
+        }
+
+        // creates an SVG element with the given attributes and adds it to parent
+        function addSvgElement(parent, tag, attributes) {
+            const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+            for (const name in attributes) {
+                element.setAttribute(name, attributes[name]);
+            }
+            parent.appendChild(element);
+            return element;
+        }
+
+        // an SVG path for an arc of the dial, between two angles
+        function arcPath(radius, fromAngle, toAngle) {
+            const from = dialPoint(radius, fromAngle);
+            const to = dialPoint(radius, toAngle);
+            return 'M ' + from.x + ' ' + from.y + ' A ' + radius + ' ' + radius + ' 0 0 1 ' + to.x + ' ' + to.y;
+        }
+
+        function showMessage(text) {
+            document.getElementById('message').textContent = text;
+        }
+
+        // ── Drawing ──────────────────────────────────────────────────────────
+
+        // draws the dial's scale, with the green in tune zone in the middle, tick marks every 10 cents, and labels
+        function drawDial() {
+            const marks = document.getElementById('dialMarks');
+            addSvgElement(marks, 'path', { class: 'scale', d: arcPath(DIAL_RADIUS, -DIAL_ANGLE, DIAL_ANGLE) });
+            addSvgElement(marks, 'path', {
+                class: 'in-tune-zone',
+                d: arcPath(DIAL_RADIUS, centsToAngle(-IN_TUNE_CENTS), centsToAngle(IN_TUNE_CENTS))
+            });
+
+            for (let cents = -DIAL_RANGE_CENTS; cents <= DIAL_RANGE_CENTS; cents += 10) {
+                const angle = centsToAngle(cents);
+                const tickLength = cents % 50 === 0 ? 22 : 12; // longer ticks at 0 and the two ends
+                const inner = dialPoint(DIAL_RADIUS - 7 - tickLength, angle);
+                const outer = dialPoint(DIAL_RADIUS - 7, angle);
+                addSvgElement(marks, 'line', { class: 'tick', x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y });
+            }
+
+            for (const cents of [-DIAL_RANGE_CENTS, 0, DIAL_RANGE_CENTS]) {
+                const position = dialPoint(DIAL_RADIUS - 42, centsToAngle(cents));
+                const label = addSvgElement(marks, 'text', { class: 'label', x: position.x, y: position.y + 4 });
+                label.textContent = cents > 0 ? '+' + cents : cents;
+            }
+
+            // flat and sharp signs just outside the two ends of the dial
+            const flatPosition = dialPoint(DIAL_RADIUS, -DIAL_ANGLE - 9);
+            const sharpPosition = dialPoint(DIAL_RADIUS, DIAL_ANGLE + 9);
+            addSvgElement(marks, 'text', { class: 'flat-sharp', x: flatPosition.x, y: flatPosition.y + 8 }).textContent = '♭';
+            addSvgElement(marks, 'text', { class: 'flat-sharp', x: sharpPosition.x, y: sharpPosition.y + 8 }).textContent = '♯';
+        }
+
+        // shows each string's target frequency under its button
+        function showTargetFrequencies() {
+            for (const string of STRINGS) {
+                document.querySelector('.string-btn[data-string="' + string.name + '"] small').textContent = string.frequency.toFixed(1) + ' Hz';
+            }
+        }
+
+        // turns the needle to show a number of cents, keeping it within the ends of the dial
+        function showNeedle(cents) {
+            const clamped = Math.max(-DIAL_RANGE_CENTS, Math.min(DIAL_RANGE_CENTS, cents));
+            document.getElementById('needle').style.transform = 'rotate(' + centsToAngle(clamped) + 'deg)';
+        }
+
+        // shows a pitch reading: which string it is compared to, how far off it is, and whether to tune up or down
+        function showReading(target, frequency, cents) {
+            const inTune = Math.abs(cents) <= IN_TUNE_CENTS;
+            showNeedle(cents);
+
+            const needle = document.getElementById('needle');
+            needle.classList.remove('idle');
+            needle.classList.toggle('in-tune', inTune);
+
+            const noteName = document.getElementById('noteName');
+            noteName.textContent = target.name;
+            noteName.classList.toggle('in-tune', inTune);
+            noteName.classList.toggle('out-of-tune', !inTune);
+
+            let hint = 'In tune';
+            if (!inTune) {
+                hint = cents < 0 ? 'Flat - tune up' : 'Sharp - tune down';
+            }
+            document.getElementById('hint').textContent = hint;
+
+            const roundedCents = Math.round(cents);
+            const centsText = (roundedCents > 0 ? '+' : '') + roundedCents + ' cents';
+            document.getElementById('details').textContent = centsText + ' · ' + frequency.toFixed(1) + ' Hz';
+
+            // highlight the string being heard
+            document.querySelectorAll('.string-btn').forEach(button => {
+                button.classList.toggle('heard', button.dataset.string === target.name);
+            });
+        }
+
+        // the resting state, when no note is being heard
+        function showIdle() {
+            showNeedle(0);
+            const needle = document.getElementById('needle');
+            needle.classList.add('idle');
+            needle.classList.remove('in-tune');
+
+            const noteName = document.getElementById('noteName');
+            noteName.textContent = '-';
+            noteName.classList.remove('in-tune', 'out-of-tune');
+
+            document.getElementById('hint').textContent = audioContext ? 'Listening... play an open string' : '';
+            document.getElementById('details').textContent = '';
+            document.querySelectorAll('.string-btn').forEach(button => button.classList.remove('heard'));
+        }
+
+        // called by the string buttons: 'auto' to tune whichever string is being played, or a string name to only
+        // tune that string
+        function selectString(name) {
+            selectedString = name;
+            document.querySelectorAll('.string-btn').forEach(button => {
+                button.classList.toggle('selected', button.dataset.string === name);
+            });
+        }
+
+        // ── Page setup ───────────────────────────────────────────────────────
+
+        drawDial();
+        showTargetFrequencies();
+        showIdle();
+    </script>
 </body>
 </html>
