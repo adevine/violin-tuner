@@ -168,7 +168,30 @@
             min-height: 1.2em;
         }
 
-        /* ── String buttons: Auto, G, D, A and E ─────────────────────────── */
+        /* ── Instrument buttons: Violin, Viola and Cello ─────────────────── */
+        .instrument-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .instrument-btn {
+            min-width: 90px;
+            background-color: white;
+            color: var(--blue);
+            border: 2px solid var(--blue);
+            font-size: 1em;
+        }
+        .instrument-btn:hover {
+            background-color: #eaf4fb;
+        }
+        .instrument-btn.selected,
+        .instrument-btn.selected:hover {
+            background-color: var(--blue);
+            color: white;
+        }
+
+        /* ── String buttons: Auto, then one for each string ──────────────── */
         .string-buttons {
             display: flex;
             justify-content: center;
@@ -237,13 +260,20 @@
 </head>
 <body>
     <header>
-        <h1>Violin Tuner</h1>
+        <h1>String Instrument Tuner</h1>
     </header>
     <div class="container">
         <p class="instructions">
             Click "Start listening" and allow microphone access, then play one open string at a time.<br/>
             The needle shows how far the string is from its correct pitch, and turns green when it is in tune.
         </p>
+
+        <!-- instrument buttons: the chosen instrument is remembered in this browser (see selectInstrument()) -->
+        <div class="instrument-buttons">
+            <button class="instrument-btn" data-instrument="violin" onclick="selectInstrument('violin')">Violin</button>
+            <button class="instrument-btn" data-instrument="viola" onclick="selectInstrument('viola')">Viola</button>
+            <button class="instrument-btn" data-instrument="cello" onclick="selectInstrument('cello')">Cello</button>
+        </div>
 
         <div class="start-row">
             <!-- note the text and color of this button are changed in startTuner() and stopTuner() -->
@@ -267,15 +297,12 @@
         </div>
 
         <!-- string buttons: Auto picks whichever string is closest to the note being played, or click a string to
-             tune only that string. The target frequencies are filled in by showTargetFrequencies(). -->
-        <div class="string-buttons">
+             tune only that string. A button for each of the instrument's strings is added by showStringButtons(). -->
+        <div id="stringButtons" class="string-buttons">
             <button class="string-btn selected" data-string="auto" onclick="selectString('auto')">Auto<small>&nbsp;</small></button>
-            <button class="string-btn" data-string="G" onclick="selectString('G')">G<small></small></button>
-            <button class="string-btn" data-string="D" onclick="selectString('D')">D<small></small></button>
-            <button class="string-btn" data-string="A" onclick="selectString('A')">A<small></small></button>
-            <button class="string-btn" data-string="E" onclick="selectString('E')">E<small></small></button>
+            <!-- string buttons will be added dynamically here -->
         </div>
-        <p class="string-help">Strings are tuned in pure fifths from A = 440 Hz.</p>
+        <p class="string-help">Strings are tuned in pure fifths from A = 440 Hz (the cello's A string is an octave lower, at 220 Hz).</p>
     </div>
 
     <footer>
@@ -288,14 +315,42 @@
         // the reference pitch for the A string, in Hz
         const REFERENCE_A = 440;
 
-        // the violin's open strings, tuned in pure (just intonation) fifths from the A string: each string is 3/2 the
-        // frequency of the string below it. So E = A * 3/2, D = A * 2/3, and G = D * 2/3 = A * 4/9.
-        const STRINGS = [
-            { name: 'G', frequency: REFERENCE_A * 4 / 9 },
-            { name: 'D', frequency: REFERENCE_A * 2 / 3 },
-            { name: 'A', frequency: REFERENCE_A },
-            { name: 'E', frequency: REFERENCE_A * 3 / 2 }
-        ];
+        // the instruments that can be tuned, and their open strings from lowest to highest. The strings are tuned in
+        // pure (just intonation) fifths from the A string: each string is 3/2 the frequency of the string below it.
+        // So on the violin E = A * 3/2, D = A * 2/3, G = D * 2/3 = A * 4/9, and on the viola C = G * 2/3 = A * 8/27.
+        // The cello's strings are an octave (half the frequency) below the viola's.
+        //
+        // minFrequency is the lowest frequency the pitch detection looks for, in Hz. It comfortably covers the
+        // lowest string, even when badly out of tune, and keeps the pitch detection quicker on higher instruments.
+        const INSTRUMENTS = {
+            violin: {
+                minFrequency: 100,
+                strings: [
+                    { name: 'G', frequency: REFERENCE_A * 4 / 9 },
+                    { name: 'D', frequency: REFERENCE_A * 2 / 3 },
+                    { name: 'A', frequency: REFERENCE_A },
+                    { name: 'E', frequency: REFERENCE_A * 3 / 2 }
+                ]
+            },
+            viola: {
+                minFrequency: 80,
+                strings: [
+                    { name: 'C', frequency: REFERENCE_A * 8 / 27 },
+                    { name: 'G', frequency: REFERENCE_A * 4 / 9 },
+                    { name: 'D', frequency: REFERENCE_A * 2 / 3 },
+                    { name: 'A', frequency: REFERENCE_A }
+                ]
+            },
+            cello: {
+                minFrequency: 50,
+                strings: [
+                    { name: 'C', frequency: REFERENCE_A * 4 / 27 },
+                    { name: 'G', frequency: REFERENCE_A * 2 / 9 },
+                    { name: 'D', frequency: REFERENCE_A / 3 },
+                    { name: 'A', frequency: REFERENCE_A / 2 }
+                ]
+            }
+        };
 
         // a string within this many cents (hundredths of a semitone) of its target counts as in tune, and turns green
         const IN_TUNE_CENTS = 5;
@@ -309,10 +364,12 @@
         const DIAL_CENTER_Y = 170;
         const DIAL_RADIUS = 133;
 
-        // the lowest and highest frequencies the pitch detection looks for, in Hz. These comfortably cover the
-        // violin's open strings, even when badly out of tune. (A viola or cello would need a lower minimum.)
-        const MIN_FREQUENCY = 100;
+        // the highest frequency the pitch detection looks for, in Hz (the lowest is set for each instrument above)
         const MAX_FREQUENCY = 1500;
+
+        // the number of microphone samples analyzed each time, about 90 milliseconds of sound. This needs to be long
+        // enough to hold a few repeats of the cello's lowest note.
+        const WINDOW_SIZE = 4096;
 
         // sounds quieter than this (root mean square of the samples, from 0 to 1) are treated as silence
         const MIN_VOLUME = 0.005;
@@ -335,7 +392,8 @@
         let analyzeTimer = null;     // the setInterval timer that calls analyze()
         let recentFrequencies = [];  // the most recent pitch readings, for smoothing
         let lastHeardTime = 0;       // when a note was last heard, from performance.now()
-        let selectedString = 'auto'; // 'auto', or the name of the string to tune ('G', 'D', 'A' or 'E')
+        let instrument = 'violin';   // the instrument being tuned, one of the keys of INSTRUMENTS
+        let selectedString = 'auto'; // 'auto', or the name of the string to tune (e.g. 'G')
 
         // ── Starting and stopping the tuner ──────────────────────────────────
 
@@ -388,7 +446,7 @@
 
             await audioContext.resume();
             analyser = audioContext.createAnalyser();
-            analyser.fftSize = 2048; // the number of samples analyzed each time, about 45 milliseconds of sound
+            analyser.fftSize = WINDOW_SIZE;
             audioContext.createMediaStreamSource(microphoneStream).connect(analyser);
             samples = new Float32Array(analyser.fftSize);
             recentFrequencies = [];
@@ -418,7 +476,7 @@
         // called every ANALYZE_INTERVAL_MS while the tuner is running: finds the pitch being played and shows it
         function analyze() {
             analyser.getFloatTimeDomainData(samples);
-            const frequency = detectPitch(samples, audioContext.sampleRate);
+            const frequency = detectPitch(samples, audioContext.sampleRate, INSTRUMENTS[instrument].minFrequency);
             const now = performance.now();
 
             if (frequency === null) {
@@ -438,21 +496,23 @@
             }
             const smoothedFrequency = median(recentFrequencies);
 
+            const strings = INSTRUMENTS[instrument].strings;
             const target = selectedString === 'auto'
-                ? nearestString(smoothedFrequency)
-                : STRINGS.find(string => string.name === selectedString);
+                ? nearestString(strings, smoothedFrequency)
+                : strings.find(string => string.name === selectedString);
             const cents = 1200 * Math.log2(smoothedFrequency / target.frequency);
             showReading(target, smoothedFrequency, cents);
         }
 
-        // Finds the pitch (in Hz) of the sound in samples, or returns null if there is no clear note.
+        // Finds the pitch (in Hz) of the sound in samples, between minFrequency and MAX_FREQUENCY, or returns null if
+        // there is no clear note.
         //
         // This uses the McLeod Pitch Method (Philip McLeod and Geoff Wyvill, "A Smarter Way to Find Pitch", 2005).
         // It compares the sound with copies of itself shifted later in time by different amounts (the "lag"). A
         // note repeats itself every period, so the copy shifted by exactly one period lines up best with the
         // original, and the frequency is 1 / period. The comparison is normalized to between -1 and 1, so we can
         // tell how clearly the sound repeats, and ignore noise.
-        function detectPitch(samples, sampleRate) {
+        function detectPitch(samples, sampleRate, minFrequency) {
             const size = samples.length;
 
             // treat quiet sounds as silence
@@ -464,9 +524,9 @@
                 return null;
             }
 
-            // the range of lags (in samples) that covers MIN_FREQUENCY to MAX_FREQUENCY
+            // the range of lags (in samples) that covers minFrequency to MAX_FREQUENCY
             const minLag = Math.floor(sampleRate / MAX_FREQUENCY);
-            const maxLag = Math.ceil(sampleRate / MIN_FREQUENCY);
+            const maxLag = Math.ceil(sampleRate / minFrequency);
 
             // similarity[lag] is how well the sound lines up with itself shifted by lag samples, from -1 to 1
             // (the "normalized square difference function" in the paper)
@@ -536,9 +596,9 @@
         }
 
         // the string whose target frequency is closest to frequency (measured in cents, not Hz, to match how we hear)
-        function nearestString(frequency) {
-            let nearest = STRINGS[0];
-            for (const string of STRINGS) {
+        function nearestString(strings, frequency) {
+            let nearest = strings[0];
+            for (const string of strings) {
                 if (Math.abs(Math.log2(frequency / string.frequency)) < Math.abs(Math.log2(frequency / nearest.frequency))) {
                     nearest = string;
                 }
@@ -613,10 +673,21 @@
             addSvgElement(marks, 'text', { class: 'flat-sharp', x: sharpPosition.x, y: sharpPosition.y + 8 }).textContent = '♯';
         }
 
-        // shows each string's target frequency under its button
-        function showTargetFrequencies() {
-            for (const string of STRINGS) {
-                document.querySelector('.string-btn[data-string="' + string.name + '"] small').textContent = string.frequency.toFixed(1) + ' Hz';
+        // replaces the string buttons (after the Auto button) with one for each of the instrument's strings, showing
+        // the string's target frequency under its name
+        function showStringButtons() {
+            const container = document.getElementById('stringButtons');
+            container.querySelectorAll('.string-btn:not([data-string="auto"])').forEach(button => button.remove());
+            for (const string of INSTRUMENTS[instrument].strings) {
+                const button = document.createElement('button');
+                button.className = 'string-btn';
+                button.dataset.string = string.name;
+                button.onclick = () => selectString(string.name);
+                button.textContent = string.name;
+                const frequency = document.createElement('small');
+                frequency.textContent = string.frequency.toFixed(1) + ' Hz';
+                button.appendChild(frequency);
+                container.appendChild(button);
             }
         }
 
@@ -681,11 +752,28 @@
             });
         }
 
+        // called by the instrument buttons, and on page load: switches to tuning a different instrument, and
+        // remembers the choice in this browser for next time
+        function selectInstrument(name) {
+            instrument = name;
+            localStorage.setItem('instrument', name);
+            document.querySelectorAll('.instrument-btn').forEach(button => {
+                button.classList.toggle('selected', button.dataset.instrument === name);
+            });
+
+            // start again in Auto mode with no previous readings, as the old instrument's strings no longer apply
+            recentFrequencies = [];
+            showStringButtons();
+            selectString('auto');
+            showIdle();
+        }
+
         // ── Page setup ───────────────────────────────────────────────────────
 
         drawDial();
-        showTargetFrequencies();
-        showIdle();
+        // use the instrument chosen last time in this browser, or the violin the first time
+        const savedInstrument = localStorage.getItem('instrument');
+        selectInstrument(INSTRUMENTS[savedInstrument] ? savedInstrument : 'violin');
     </script>
 </body>
 </html>

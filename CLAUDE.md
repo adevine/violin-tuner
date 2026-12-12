@@ -24,11 +24,18 @@ Track current updates and next steps here in this section.
 ### Done: violin tuner (2026-12-12, tested locally in a browser)
 
 - Everything is in a single static page, index.html, with no libraries. The microphone is read with the Web Audio API (echo cancellation, noise suppression and automatic volume turned off, as they distort instruments).
-- Pitch detection is a hand-written McLeod Pitch Method (`detectPitch()`), checked about 25 times a second on about 45 ms of sound, then smoothed with the median of the last 5 readings. Tested against generated violin-like tones (44.1 and 48 kHz, weak fundamentals, noise): accurate to within half a cent.
+- Pitch detection is a hand-written McLeod Pitch Method (`detectPitch()`), checked about 25 times a second on 4096 samples (about 90 ms of sound, long enough for the cello's low C), then smoothed with the median of the last 5 readings. Tested against generated string-like tones (44.1 and 48 kHz, weak fundamentals, noise): smoothed readings within 1 cent for all three instruments.
 - Strings are tuned in pure fifths from A = 440 Hz: G = A * 4/9, D = A * 2/3, E = A * 3/2. Within 5 cents counts as in tune (green).
 - Auto mode compares the note to the nearest string, or the user can click a string to tune only that one.
+
+### Done: viola and cello (2026-12-12)
+
+- Violin, Viola and Cello buttons above the start button. The choice is remembered in localStorage (`instrument` key). Switching instrument goes back to Auto mode.
+- Instruments and their strings are defined in `INSTRUMENTS`, each with its own `minFrequency` (violin 100 Hz, viola 80 Hz, cello 50 Hz). Viola: C = A * 8/27, G, D, A as on the violin. Cello: an octave below the viola (A = 220 Hz).
+- The string buttons are now built by `showStringButtons()` for the chosen instrument.
+- The page heading is now "String Instrument Tuner", but the browser tab title stays "Violin Tuner" to match the URL.
 
 ### Next steps
 
 - Metronome.
-- Possibly: a setting for the reference pitch (e.g. 442 Hz), playing a reference tone, and other instruments (viola and cello need a lower `MIN_FREQUENCY`).
+- Possibly: a setting for the reference pitch (e.g. 442 Hz), and playing a reference tone.
