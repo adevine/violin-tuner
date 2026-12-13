@@ -45,22 +45,26 @@ Decided:
 - Any note mode offers three intonation systems: Equal temperament, Pythagorean and Just. Equal temperament is the default for now, set by a single constant in the JavaScript (e.g. `DEFAULT_INTONATION`) so it is a one line change.
 - Vibrato averaging (smoothing over about 0.4 seconds so the needle settles on the center of the vibrato) is a setting, off by default.
 - Just mode accepts the syntonic comma. The key note is anchored to A by pure fifths (as the open strings are), so scale degrees 1, 2, 4 and 5 match the open strings, but degrees 3, 6 and 7 are 21.5 cents lower than the fifths-based pitch. So an open string that is the 3rd, 6th or 7th of the key reads 21.5 cents sharp (e.g. open E and A in C major), and the open G reads 21.5 cents flat in A minor (9/5). This is correct just intonation and tells the player to use a fingered note there. A short note explaining it when the chosen key affects an open string would be helpful.
+- Pythagorean and Just both use one shared key picker (the 12 tonics; major and minor keys on the same tonic share the same notes). Equal temperament needs no key. (Revised 2026-12-12: Pythagorean was first thought to need no key, but on the violin Pythagorean scales and melodies are built from the key's tonic, and the key decides which sharps and flats are used. See below.)
+- The tonic is always anchored to the open strings by pure fifths from A = 440 Hz, as violinists tune key notes so the open strings ring. So with D, G, A or E as the key note, the key note matches the open string exactly.
+- Just mode measures each note from the tonic, which is what a player hears when practicing a scale or melody against a tonic drone. It does not check double stops: in a double stop the upper note is tuned pure to the lower note, not the tonic, and the tuner only hears one note at a time.
 - High notes are not being fixed for now (see Decisions below).
 
 Proposed design (to confirm when building):
 
-- "Open strings" and "Any note" mode buttons, styled like the instrument buttons. In Any note mode, the string buttons are replaced by Equal, Pythagorean and Just buttons, plus a key dropdown (12 key notes) for Just. Choices are remembered in localStorage.
+- "Open strings" and "Any note" mode buttons, styled like the instrument buttons. In Any note mode, the string buttons are replaced by Equal, Pythagorean and Just buttons, plus a key dropdown (12 key notes) shown for Pythagorean and Just. Choices are remembered in localStorage.
 - Equal temperament: 100 cents per semitone from A = 440 Hz. Strings tuned in pure fifths read slightly off (G -3.9, D -2.0, E +2.0 cents, viola and cello C -5.9 cents, which shows red). A short note under the dial explains this.
-- Pythagorean: a fixed chain of pure fifths from A, E♭ B♭ F C G D A E B F♯ C♯ G♯, so it needs no key. It covers B♭ major to A major and their minor keys; notes outside the chain (e.g. D♯, A♭) are measured against their neighbor in the chain, 23.5 cents away.
+- Pythagorean: notes are built from the tonic by pure fifths, which (as the tonic is anchored to A by pure fifths) gives the same pitches as the chain of fifths from A. What the key changes is which version of each sharp or flat note is meant: in Pythagorean, D♯ and E♭ (and G♯ and A♭, A♯ and B♭, etc.) are 23.5 cents apart, e.g. a high leading tone D♯ in E major but a low E♭ in B♭ major. For a tonic at position t on the chain of fifths (A = 0, E = +1, D = -1, etc.), use the 12 notes from t - 5 to t + 6. This covers the major scale, natural, harmonic and melodic minor, the raised 4th and the lowered 2nd. For example D gives E♭ B♭ F C G D A E B F♯ C♯ G♯, A gives B♭ to D♯, and E gives F to A♯.
 - Just: one 5-limit table per key note, covering major and minor: 1, 16/15, 9/8, 6/5, 5/4, 4/3, 45/32, 3/2, 8/5, 5/3, 9/5, 15/8.
-- Note names show the octave (e.g. F♯5), spelled from the key in Just mode and from the chain above otherwise.
+- Note names show the octave (e.g. F♯5), spelled from the key's 12 notes in Pythagorean and Just modes. Equal temperament uses the D set (E♭ B♭ F C G D A E B F♯ C♯ G♯), which suits the common string keys.
 - The shown note only changes once the pitch is clearly past halfway to the next note (about 65 cents), to stop it flickering between neighbors.
 - Build order, one commit each: Any note mode with equal temperament, then Pythagorean, then Just.
 
 Possible later additions:
 
 - An equal temperament option for Open strings mode, for matching a piano.
-- A sharps or flats setting for Pythagorean, sliding the chain of fifths for keys outside it.
+- Playing a tonic drone (see the reference tone idea in Next steps), to go with Just mode.
+- Checking double stops, which would need hearing two notes at once (much harder), or a workaround such as picking the lower note and then playing the upper one.
 - A hybrid Just option where notes named like an open string always use the open string's pitch.
 
 ### Next steps
