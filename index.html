@@ -245,17 +245,11 @@
             margin-bottom: 0;
         }
 
-        /* ── Any note mode settings: intonation system and vibrato smoothing ── */
+        /* ── Any note mode settings: the intonation system ──────────────── */
         .note-settings {
             margin-top: 20px;
             border-top: 1px solid #ddd;
             padding-top: 15px;
-        }
-        .vibrato-setting {
-            display: block;
-            text-align: center;
-            color: #333;
-            cursor: pointer;
         }
 
         /* ── Footer ──────────────────────────────────────────────────────── */
@@ -340,10 +334,6 @@
         <div id="notesSettings" class="note-settings">
             <!-- intonation system buttons, added by showIntonationButtons() -->
             <div id="intonationButtons" class="choice-buttons"></div>
-            <label class="vibrato-setting">
-                <input type="checkbox" id="vibratoCheckbox" onchange="selectVibratoSmoothing(this.checked)">
-                Smooth out vibrato (the needle responds more slowly)
-            </label>
             <!-- explains the chosen intonation system, filled in by selectIntonation() -->
             <p id="intonationHelp" class="help-text"></p>
         </div>
@@ -352,6 +342,9 @@
     <footer>
         Your microphone audio is analyzed in your browser only. It is never recorded or sent anywhere.
     </footer>
+
+    <!-- the pitch detection, which finds the pitch of the sound from the microphone: see detectPitch() -->
+    <script src="pitch-detection.js"></script>
 
     <script>
         // ── Settings ─────────────────────────────────────────────────────────
@@ -428,36 +421,18 @@
         const DIAL_RADIUS = 133;
 
         // the highest frequency the pitch detection looks for, in Hz (the lowest is set for each instrument above).
-        // This is about C7. Above about E6 (1300 Hz) readings become less accurate, up to a few cents off.
+        // This is about C7. Above about E6 (1300 Hz) readings become less accurate, up to a few cents off. The pitch
+        // detection itself, and its other settings, are in pitch-detection.js.
         const MAX_FREQUENCY = 2100;
 
         // the number of microphone samples analyzed each time, about 90 milliseconds of sound. This needs to be long
         // enough to hold a few repeats of the cello's lowest note.
         const WINDOW_SIZE = 4096;
 
-        // sounds quieter than this (root mean square of the samples, from 0 to 1) are treated as silence
-        const MIN_VOLUME = 0.005;
-        // how clearly a sound must repeat (from 0 to 1) to count as a note rather than noise
-        const MIN_CLARITY = 0.85;
-        // how nearly a shorter repeat (a higher note) must line up as well as the best one to be chosen, from 0 to 1.
-        // This is kept fairly loose because of sympathetic strings: e.g. the open A makes the open D string ring
-        // (the A's 2nd harmonic is the D's 3rd), and together they only fully repeat every 3 periods of the A. If
-        // the D rings loudly enough, a strict threshold reads the A as the D an octave below the D string (146.7 Hz).
-        const PEAK_THRESHOLD = 0.9;
-        // how nearly a period must line up as well as twice the period, to not be read as the octave below. This is
-        // strict because the violin's open G often has a weak fundamental and odd harmonics next to a strong 2nd
-        // harmonic, especially with a practice mute or a small microphone, so the sound almost repeats every half
-        // period (lining up about 0.92 as well as at the full period). Tested with a recording of a muted open G:
-        // 0.95 or lower sometimes reads it an octave high.
-        const OCTAVE_THRESHOLD = 0.97;
-
         // how often to check the pitch, in milliseconds
         const ANALYZE_INTERVAL_MS = 40;
         // how many recent pitch readings to smooth over (using their median), so the needle doesn't jitter
         const SMOOTHING_READINGS = 5;
-        // with "Smooth out vibrato" on, smooth over this many readings instead (0.4 seconds, a few vibrato cycles),
-        // so the needle settles on the center of the vibrato
-        const VIBRATO_SMOOTHING_READINGS = 10;
         // in Any note mode, the note shown only changes once another note is this many cents closer to the pitch
         // being played, so it doesn't flicker between two notes when the pitch is near halfway between them
         const NOTE_SWITCH_MARGIN_CENTS = 20;
@@ -477,7 +452,6 @@
         let selectedString = 'auto'; // 'auto', or the name of the string to tune (e.g. 'G')
         let mode = 'strings';        // 'strings' to tune the open strings, or 'notes' for Any note mode
         let intonation = DEFAULT_INTONATION; // the intonation system for Any note mode, one of the keys of INTONATIONS
-        let smoothVibrato = false;   // whether "Smooth out vibrato" is on
         let currentNote = null;      // in Any note mode, the note being shown: { fifths, cents } (see nearestNote())
 
         // ── Starting and stopping the tuner ──────────────────────────────────
@@ -561,7 +535,7 @@
         // called every ANALYZE_INTERVAL_MS while the tuner is running: finds the pitch being played and shows it
         function analyze() {
             analyser.getFloatTimeDomainData(samples);
-            const frequency = detectPitch(samples, audioContext.sampleRate, INSTRUMENTS[instrument].minFrequency);
+            const frequency = detectPitch(samples, audioContext.sampleRate, INSTRUMENTS[instrument].minFrequency, MAX_FREQUENCY);
             const now = performance.now();
 
             if (frequency === null) {
@@ -575,8 +549,7 @@
 
             lastHeardTime = now;
             recentFrequencies.push(frequency);
-            const smoothingReadings = mode === 'notes' && smoothVibrato ? VIBRATO_SMOOTHING_READINGS : SMOOTHING_READINGS;
-            while (recentFrequencies.length > smoothingReadings) {
+            if (recentFrequencies.length > SMOOTHING_READINGS) {
                 recentFrequencies.shift();
             }
             const smoothedFrequency = median(recentFrequencies);
@@ -592,102 +565,6 @@
             }
             const cents = 1200 * Math.log2(smoothedFrequency / target.frequency);
             showReading(target, smoothedFrequency, cents);
-        }
-
-        // Finds the pitch (in Hz) of the sound in samples, between minFrequency and MAX_FREQUENCY, or returns null if
-        // there is no clear note.
-        //
-        // This uses the McLeod Pitch Method (Philip McLeod and Geoff Wyvill, "A Smarter Way to Find Pitch", 2005).
-        // It compares the sound with copies of itself shifted later in time by different amounts (the "lag"). A
-        // note repeats itself every period, so the copy shifted by exactly one period lines up best with the
-        // original, and the frequency is 1 / period. The comparison is normalized to between -1 and 1, so we can
-        // tell how clearly the sound repeats, and ignore noise.
-        function detectPitch(samples, sampleRate, minFrequency) {
-            const size = samples.length;
-
-            // treat quiet sounds as silence
-            let sumOfSquares = 0;
-            for (let i = 0; i < size; i++) {
-                sumOfSquares += samples[i] * samples[i];
-            }
-            if (Math.sqrt(sumOfSquares / size) < MIN_VOLUME) {
-                return null;
-            }
-
-            // the range of lags (in samples) that covers minFrequency to MAX_FREQUENCY
-            const minLag = Math.floor(sampleRate / MAX_FREQUENCY);
-            const maxLag = Math.ceil(sampleRate / minFrequency);
-
-            // similarity[lag] is how well the sound lines up with itself shifted by lag samples, from -1 to 1
-            // (the "normalized square difference function" in the paper)
-            const similarity = new Float32Array(maxLag + 2);
-            // energy is the sum of the squares of both overlapping parts. It starts as twice the sum of squares of
-            // all the samples, and each lag step removes one sample from each end of the overlap.
-            let energy = 2 * sumOfSquares;
-            for (let lag = 0; lag <= maxLag + 1; lag++) {
-                let product = 0;
-                for (let i = 0; i < size - lag; i++) {
-                    product += samples[i] * samples[i + lag];
-                }
-                similarity[lag] = energy > 0 ? 2 * product / energy : 0;
-                energy -= samples[size - 1 - lag] * samples[size - 1 - lag] + samples[lag] * samples[lag];
-            }
-
-            // the sound always lines up perfectly with itself at lag 0, so skip past that first hump
-            let lag = 1;
-            while (lag <= maxLag && similarity[lag] > 0) {
-                lag++;
-            }
-
-            // find the highest point of each later hump above zero: these are the candidate periods
-            const peaks = [];
-            let bestInHump = -1;
-            for (; lag <= maxLag; lag++) {
-                if (similarity[lag] > 0) {
-                    if (bestInHump < 0 || similarity[lag] > similarity[bestInHump]) {
-                        bestInHump = lag;
-                    }
-                } else if (bestInHump >= 0) {
-                    if (bestInHump >= minLag) {
-                        peaks.push(bestInHump);
-                    }
-                    bestInHump = -1;
-                }
-            }
-            if (peaks.length === 0) {
-                return null;
-            }
-
-            // the true top of each peak usually falls between two samples: fit a parabola through the peak and its
-            // neighbors to estimate where the real top is, and how high it is
-            const tops = peaks.map(peak => {
-                const before = similarity[peak - 1];
-                const at = similarity[peak];
-                const after = similarity[peak + 1];
-                const curve = before - 2 * at + after;
-                const shift = curve === 0 ? 0 : (before - after) / (2 * curve);
-                return { lag: peak + shift, height: at - (before - after) * shift / 4 };
-            });
-
-            // multiples of the period (lower notes) line up nearly as well as the period itself, so rather than
-            // taking the highest peak, take the first peak that is nearly as high as the highest one
-            const highest = Math.max(...tops.map(top => top.height));
-            let period = tops.find(top => top.height >= PEAK_THRESHOLD * highest);
-
-            // then check the octave below: if the sound lines up clearly better at twice the period, the note is
-            // really an octave lower (see OCTAVE_THRESHOLD)
-            while (true) {
-                const double = tops.find(top => Math.abs(top.lag - 2 * period.lag) <= 0.03 * period.lag);
-                if (!double || period.height >= OCTAVE_THRESHOLD * double.height) {
-                    break;
-                }
-                period = double;
-            }
-
-            if (period.height < MIN_CLARITY) {
-                return null;
-            }
-            return sampleRate / period.lag;
         }
 
         // ── Helpers ──────────────────────────────────────────────────────────
@@ -970,13 +847,6 @@
             resetReadings();
         }
 
-        // called by the "Smooth out vibrato" checkbox, and on page load: remembers the choice in this browser
-        function selectVibratoSmoothing(on) {
-            smoothVibrato = on;
-            localStorage.setItem('smoothVibrato', on);
-            document.getElementById('vibratoCheckbox').checked = on;
-        }
-
         // forgets the readings so far, e.g. after changing a setting, and goes back to the resting state
         function resetReadings() {
             recentFrequencies = [];
@@ -994,7 +864,6 @@
         selectMode(localStorage.getItem('mode') === 'notes' ? 'notes' : 'strings');
         const savedIntonation = localStorage.getItem('intonation');
         selectIntonation(INTONATIONS[savedIntonation] ? savedIntonation : DEFAULT_INTONATION);
-        selectVibratoSmoothing(localStorage.getItem('smoothVibrato') === 'true');
     </script>
 </body>
 </html>
