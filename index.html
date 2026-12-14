@@ -245,11 +245,26 @@
             margin-bottom: 0;
         }
 
-        /* ── Any note mode settings: the intonation system ──────────────── */
+        /* ── Any note mode settings: the intonation system and key ──────── */
         .note-settings {
             margin-top: 20px;
             border-top: 1px solid #ddd;
             padding-top: 15px;
+        }
+        .key-row {
+            text-align: center;
+        }
+        .key-row label {
+            font-weight: bold;
+            color: #333;
+            margin-right: 6px;
+        }
+        .key-row select {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 1em;
+            background-color: white;
         }
 
         /* ── Footer ──────────────────────────────────────────────────────── */
@@ -334,6 +349,12 @@
         <div id="notesSettings" class="note-settings">
             <!-- intonation system buttons, added by showIntonationButtons() -->
             <div id="intonationButtons" class="choice-buttons"></div>
+            <!-- key dropdown, only shown for intonation systems that use a key (see selectIntonation()). The options
+                 are added by showKeyOptions(). -->
+            <div id="keyRow" class="key-row">
+                <label for="keySelect">Key (major or minor):</label>
+                <select id="keySelect" onchange="selectKey(Number(this.value))"></select>
+            </div>
             <!-- explains the chosen intonation system, filled in by selectIntonation() -->
             <p id="intonationHelp" class="help-text"></p>
         </div>
@@ -389,24 +410,43 @@
             }
         };
 
+        // a pure fifth (3/2) in cents: slightly more than the 700 cents of an equal tempered fifth
+        const PURE_FIFTH_CENTS = 1200 * Math.log2(3 / 2);
+
         // the intonation systems for Any note mode. Each note is identified by how many pure fifths it is above A
         // (or below A, if negative): see noteNameByFifths(). centsAboveA gives a note's pitch in cents above A, which
-        // may be more than an octave: the octave is worked out separately.
+        // may be more than an octave: the octave is worked out separately. usesKey is true when the notes depend on
+        // the key chosen in the key dropdown.
         const INTONATIONS = {
             equal: {
                 label: 'Equal temperament',
                 help: 'Equal temperament, as on a piano, from A = 440 Hz. Open strings tuned in pure fifths read a few cents off (up to 6 cents on a C string).',
+                usesKey: false,
                 // every fifth is exactly 700 cents, so every semitone is exactly 100 cents
                 centsAboveA: fifths => fifths * 700
+            },
+            pythagorean: {
+                label: 'Pythagorean',
+                help: 'Pythagorean intonation, for scales and melodies: every note is a chain of pure fifths from A = 440 Hz, like the open strings. Major thirds and leading tones are high, and half steps are narrow. The key decides which sharps and flats are used, e.g. G♯ (high) in A major but A♭ (low) in E♭ major.',
+                usesKey: true,
+                // every fifth is a pure fifth
+                centsAboveA: fifths => fifths * PURE_FIFTH_CENTS
             }
         };
 
         // the intonation system used in Any note mode until the user picks another one
         const DEFAULT_INTONATION = 'equal';
 
-        // the 12 notes of Any note mode, as numbers of fifths above A, spelled as E♭ B♭ F C G D A E B F♯ C♯ G♯
-        // (which suits the common string keys)
-        const NOTE_FIFTHS = [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
+        // the key notes in the key dropdown, in order from C, as numbers of fifths above A (see noteNameByFifths()):
+        // C C♯ D E♭ E F F♯ G A♭ A B♭ B
+        const KEY_FIFTHS = [-3, 4, -1, -6, 1, -4, 3, -2, -7, 0, -5, 2];
+
+        // the key used until the user picks another one: D (1 fifth below A)
+        const DEFAULT_KEY = -1;
+
+        // equal temperament doesn't use the key dropdown, but still needs to know whether to call a note e.g. G♯ or
+        // A♭: it spells notes as in D, which suits the common string keys (E♭ B♭ F C G D A E B F♯ C♯ G♯)
+        const EQUAL_TEMPERAMENT_SPELLING_KEY = -1;
 
         // a note within this many cents (hundredths of a semitone) of its target counts as in tune, and turns green
         const IN_TUNE_CENTS = 5;
@@ -452,6 +492,7 @@
         let selectedString = 'auto'; // 'auto', or the name of the string to tune (e.g. 'G')
         let mode = 'strings';        // 'strings' to tune the open strings, or 'notes' for Any note mode
         let intonation = DEFAULT_INTONATION; // the intonation system for Any note mode, one of the keys of INTONATIONS
+        let key = DEFAULT_KEY;       // the key note for intonation systems that use a key, as a number of fifths above A
         let currentNote = null;      // in Any note mode, the note being shown: { fifths, cents } (see nearestNote())
 
         // ── Starting and stopping the tuner ──────────────────────────────────
@@ -614,6 +655,19 @@
             return Math.floor(semitonesAboveC0 / 12);
         }
 
+        // The 12 notes Any note mode compares against, as numbers of fifths above A: the notes from 5 fifths below
+        // the key note to 6 fifths above it. This covers the major scale, the natural, harmonic and melodic minor
+        // scales, the raised 4th and the lowered 2nd, so major and minor keys on the same key note share the same
+        // notes. E.g. D gives E♭ B♭ F C G D A E B F♯ C♯ G♯, and E gives F C G D A E B F♯ C♯ G♯ D♯ A♯.
+        function keyNotes() {
+            const keyNote = INTONATIONS[intonation].usesKey ? key : EQUAL_TEMPERAMENT_SPELLING_KEY;
+            const notes = [];
+            for (let fifths = keyNote - 5; fifths <= keyNote + 6; fifths++) {
+                notes.push(fifths);
+            }
+            return notes;
+        }
+
         // In Any note mode, the in tune note nearest to frequency, in the chosen intonation system, as
         // { name, frequency }. The note being shown (currentNote) is kept unless another note is clearly closer.
         function nearestNote(frequency) {
@@ -621,7 +675,7 @@
 
             // for each of the 12 notes, find the octave closest to the pitch, then pick the closest of those
             let nearest = null;
-            for (const fifths of NOTE_FIFTHS) {
+            for (const fifths of keyNotes()) {
                 const noteCents = INTONATIONS[intonation].centsAboveA(fifths);
                 const octaves = Math.round((centsAboveA4 - noteCents) / 1200);
                 const cents = noteCents + octaves * 1200;
@@ -739,6 +793,17 @@
             }
         }
 
+        // adds an option to the key dropdown for each key note in KEY_FIFTHS
+        function showKeyOptions() {
+            const select = document.getElementById('keySelect');
+            for (const fifths of KEY_FIFTHS) {
+                const option = document.createElement('option');
+                option.value = fifths;
+                option.textContent = noteNameByFifths(fifths);
+                select.appendChild(option);
+            }
+        }
+
         // turns the needle to show a number of cents, keeping it within the ends of the dial
         function showNeedle(cents) {
             const clamped = Math.max(-DIAL_RANGE_CENTS, Math.min(DIAL_RANGE_CENTS, cents));
@@ -844,6 +909,16 @@
                 button.classList.toggle('selected', button.dataset.intonation === name);
             });
             document.getElementById('intonationHelp').textContent = INTONATIONS[name].help;
+            document.getElementById('keyRow').hidden = !INTONATIONS[name].usesKey;
+            resetReadings();
+        }
+
+        // called by the key dropdown, and on page load: switches the key note (a number of fifths above A) for
+        // intonation systems that use a key, and remembers the choice in this browser for next time
+        function selectKey(fifths) {
+            key = fifths;
+            localStorage.setItem('key', fifths);
+            document.getElementById('keySelect').value = fifths;
             resetReadings();
         }
 
@@ -858,12 +933,15 @@
 
         drawDial();
         showIntonationButtons();
+        showKeyOptions();
         // use the settings chosen last time in this browser, or the defaults the first time
         const savedInstrument = localStorage.getItem('instrument');
         selectInstrument(INSTRUMENTS[savedInstrument] ? savedInstrument : 'violin');
         selectMode(localStorage.getItem('mode') === 'notes' ? 'notes' : 'strings');
         const savedIntonation = localStorage.getItem('intonation');
         selectIntonation(INTONATIONS[savedIntonation] ? savedIntonation : DEFAULT_INTONATION);
+        const savedKey = localStorage.getItem('key'); // a number of fifths as text, or null the first time
+        selectKey(savedKey !== null && KEY_FIFTHS.includes(Number(savedKey)) ? Number(savedKey) : DEFAULT_KEY);
     </script>
 </body>
 </html>
