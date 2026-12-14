@@ -139,12 +139,15 @@
             color: #333;
             margin-top: 6px;
         }
+        /* a circle for a single letter like "G", which widens into a pill for longer names like "F♯4" */
         #noteName {
             display: inline-block;
-            width: 64px;
+            box-sizing: border-box;
+            min-width: 64px;
+            padding: 0 14px;
             height: 64px;
             line-height: 64px;
-            border-radius: 50%;
+            border-radius: 32px;
             font-size: 2.2em;
             font-weight: bold;
             color: white;
@@ -168,27 +171,32 @@
             min-height: 1.2em;
         }
 
-        /* ── Instrument buttons: Violin, Viola and Cello ─────────────────── */
-        .instrument-buttons {
+        /* ── Rows of buttons for choosing one option: the instrument, the mode and the intonation system ── */
+        .choice-buttons {
             display: flex;
             justify-content: center;
+            flex-wrap: wrap;
             gap: 10px;
-            margin-bottom: 20px;
+            margin-bottom: 15px;
         }
-        .instrument-btn {
+        .choice-btn {
             min-width: 90px;
             background-color: white;
             color: var(--blue);
             border: 2px solid var(--blue);
             font-size: 1em;
         }
-        .instrument-btn:hover {
+        .choice-btn:hover {
             background-color: #eaf4fb;
         }
-        .instrument-btn.selected,
-        .instrument-btn.selected:hover {
+        .choice-btn.selected,
+        .choice-btn.selected:hover {
             background-color: var(--blue);
             color: white;
+        }
+        /* a little more space between the mode buttons and the start button below them */
+        #modeButtons {
+            margin-bottom: 20px;
         }
 
         /* ── String buttons: Auto, then one for each string ──────────────── */
@@ -229,11 +237,25 @@
             border-color: var(--green);
             box-shadow: 0 0 0 2px var(--green);
         }
-        .string-help {
+        /* the short explanations at the bottom of the card, e.g. how the strings are tuned */
+        .help-text {
             text-align: center;
             color: #888;
             font-size: 0.85em;
             margin-bottom: 0;
+        }
+
+        /* ── Any note mode settings: intonation system and vibrato smoothing ── */
+        .note-settings {
+            margin-top: 20px;
+            border-top: 1px solid #ddd;
+            padding-top: 15px;
+        }
+        .vibrato-setting {
+            display: block;
+            text-align: center;
+            color: #333;
+            cursor: pointer;
         }
 
         /* ── Footer ──────────────────────────────────────────────────────── */
@@ -264,15 +286,22 @@
     </header>
     <div class="container">
         <p class="instructions">
-            Click "Start listening" and allow microphone access, then play one open string at a time.<br/>
-            The needle shows how far the string is from its correct pitch, and turns green when it is in tune.
+            Click "Start listening" and allow microphone access, then play one note at a time.<br/>
+            Choose "Open strings" to tune your instrument, or "Any note" to check the intonation of any note you play.<br/>
+            The needle shows how far the note is from its correct pitch, and turns green when it is in tune.
         </p>
 
         <!-- instrument buttons: the chosen instrument is remembered in this browser (see selectInstrument()) -->
-        <div class="instrument-buttons">
-            <button class="instrument-btn" data-instrument="violin" onclick="selectInstrument('violin')">Violin</button>
-            <button class="instrument-btn" data-instrument="viola" onclick="selectInstrument('viola')">Viola</button>
-            <button class="instrument-btn" data-instrument="cello" onclick="selectInstrument('cello')">Cello</button>
+        <div class="choice-buttons">
+            <button class="choice-btn instrument-btn" data-instrument="violin" onclick="selectInstrument('violin')">Violin</button>
+            <button class="choice-btn instrument-btn" data-instrument="viola" onclick="selectInstrument('viola')">Viola</button>
+            <button class="choice-btn instrument-btn" data-instrument="cello" onclick="selectInstrument('cello')">Cello</button>
+        </div>
+
+        <!-- mode buttons: tune the open strings, or check any note. Also remembered in this browser (see selectMode()) -->
+        <div id="modeButtons" class="choice-buttons">
+            <button class="choice-btn mode-btn" data-mode="strings" onclick="selectMode('strings')">Open strings</button>
+            <button class="choice-btn mode-btn" data-mode="notes" onclick="selectMode('notes')">Any note</button>
         </div>
 
         <div class="start-row">
@@ -296,13 +325,28 @@
             <div id="details"></div>
         </div>
 
-        <!-- string buttons: Auto picks whichever string is closest to the note being played, or click a string to
-             tune only that string. A button for each of the instrument's strings is added by showStringButtons(). -->
-        <div id="stringButtons" class="string-buttons">
-            <button class="string-btn selected" data-string="auto" onclick="selectString('auto')">Auto<small>&nbsp;</small></button>
-            <!-- string buttons will be added dynamically here -->
+        <!-- settings for Open strings mode, hidden in Any note mode -->
+        <div id="stringsSettings">
+            <!-- string buttons: Auto picks whichever string is closest to the note being played, or click a string to
+                 tune only that string. A button for each of the instrument's strings is added by showStringButtons(). -->
+            <div id="stringButtons" class="string-buttons">
+                <button class="string-btn selected" data-string="auto" onclick="selectString('auto')">Auto<small>&nbsp;</small></button>
+                <!-- string buttons will be added dynamically here -->
+            </div>
+            <p class="help-text">Strings are tuned in pure fifths from A = 440 Hz (the cello's A string is an octave lower, at 220 Hz).</p>
         </div>
-        <p class="string-help">Strings are tuned in pure fifths from A = 440 Hz (the cello's A string is an octave lower, at 220 Hz).</p>
+
+        <!-- settings for Any note mode, hidden in Open strings mode -->
+        <div id="notesSettings" class="note-settings">
+            <!-- intonation system buttons, added by showIntonationButtons() -->
+            <div id="intonationButtons" class="choice-buttons"></div>
+            <label class="vibrato-setting">
+                <input type="checkbox" id="vibratoCheckbox" onchange="selectVibratoSmoothing(this.checked)">
+                Smooth out vibrato (the needle responds more slowly)
+            </label>
+            <!-- explains the chosen intonation system, filled in by selectIntonation() -->
+            <p id="intonationHelp" class="help-text"></p>
+        </div>
     </div>
 
     <footer>
@@ -352,7 +396,26 @@
             }
         };
 
-        // a string within this many cents (hundredths of a semitone) of its target counts as in tune, and turns green
+        // the intonation systems for Any note mode. Each note is identified by how many pure fifths it is above A
+        // (or below A, if negative): see noteNameByFifths(). centsAboveA gives a note's pitch in cents above A, which
+        // may be more than an octave: the octave is worked out separately.
+        const INTONATIONS = {
+            equal: {
+                label: 'Equal temperament',
+                help: 'Equal temperament, as on a piano, from A = 440 Hz. Open strings tuned in pure fifths read a few cents off (up to 6 cents on a C string).',
+                // every fifth is exactly 700 cents, so every semitone is exactly 100 cents
+                centsAboveA: fifths => fifths * 700
+            }
+        };
+
+        // the intonation system used in Any note mode until the user picks another one
+        const DEFAULT_INTONATION = 'equal';
+
+        // the 12 notes of Any note mode, as numbers of fifths above A, spelled as E♭ B♭ F C G D A E B F♯ C♯ G♯
+        // (which suits the common string keys)
+        const NOTE_FIFTHS = [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
+
+        // a note within this many cents (hundredths of a semitone) of its target counts as in tune, and turns green
         const IN_TUNE_CENTS = 5;
 
         // the dial shows from -DIAL_RANGE_CENTS (left end) to +DIAL_RANGE_CENTS (right end)
@@ -364,8 +427,9 @@
         const DIAL_CENTER_Y = 170;
         const DIAL_RADIUS = 133;
 
-        // the highest frequency the pitch detection looks for, in Hz (the lowest is set for each instrument above)
-        const MAX_FREQUENCY = 1500;
+        // the highest frequency the pitch detection looks for, in Hz (the lowest is set for each instrument above).
+        // This is about C7. Above about E6 (1300 Hz) readings become less accurate, up to a few cents off.
+        const MAX_FREQUENCY = 2100;
 
         // the number of microphone samples analyzed each time, about 90 milliseconds of sound. This needs to be long
         // enough to hold a few repeats of the cello's lowest note.
@@ -375,11 +439,28 @@
         const MIN_VOLUME = 0.005;
         // how clearly a sound must repeat (from 0 to 1) to count as a note rather than noise
         const MIN_CLARITY = 0.85;
+        // how nearly a shorter repeat (a higher note) must line up as well as the best one to be chosen, from 0 to 1.
+        // This is kept fairly loose because of sympathetic strings: e.g. the open A makes the open D string ring
+        // (the A's 2nd harmonic is the D's 3rd), and together they only fully repeat every 3 periods of the A. If
+        // the D rings loudly enough, a strict threshold reads the A as the D an octave below the D string (146.7 Hz).
+        const PEAK_THRESHOLD = 0.9;
+        // how nearly a period must line up as well as twice the period, to not be read as the octave below. This is
+        // strict because the violin's open G often has a weak fundamental and odd harmonics next to a strong 2nd
+        // harmonic, especially with a practice mute or a small microphone, so the sound almost repeats every half
+        // period (lining up about 0.92 as well as at the full period). Tested with a recording of a muted open G:
+        // 0.95 or lower sometimes reads it an octave high.
+        const OCTAVE_THRESHOLD = 0.97;
 
         // how often to check the pitch, in milliseconds
         const ANALYZE_INTERVAL_MS = 40;
         // how many recent pitch readings to smooth over (using their median), so the needle doesn't jitter
         const SMOOTHING_READINGS = 5;
+        // with "Smooth out vibrato" on, smooth over this many readings instead (0.4 seconds, a few vibrato cycles),
+        // so the needle settles on the center of the vibrato
+        const VIBRATO_SMOOTHING_READINGS = 10;
+        // in Any note mode, the note shown only changes once another note is this many cents closer to the pitch
+        // being played, so it doesn't flicker between two notes when the pitch is near halfway between them
+        const NOTE_SWITCH_MARGIN_CENTS = 20;
         // after this long without hearing a note, in milliseconds, the dial goes back to its resting state
         const HOLD_MS = 1000;
 
@@ -394,6 +475,10 @@
         let lastHeardTime = 0;       // when a note was last heard, from performance.now()
         let instrument = 'violin';   // the instrument being tuned, one of the keys of INSTRUMENTS
         let selectedString = 'auto'; // 'auto', or the name of the string to tune (e.g. 'G')
+        let mode = 'strings';        // 'strings' to tune the open strings, or 'notes' for Any note mode
+        let intonation = DEFAULT_INTONATION; // the intonation system for Any note mode, one of the keys of INTONATIONS
+        let smoothVibrato = false;   // whether "Smooth out vibrato" is on
+        let currentNote = null;      // in Any note mode, the note being shown: { fifths, cents } (see nearestNote())
 
         // ── Starting and stopping the tuner ──────────────────────────────────
 
@@ -483,23 +568,28 @@
                 // no clear note: keep showing the last reading for a moment, so the dial doesn't flicker during bow
                 // changes, then go back to the resting state
                 if (now - lastHeardTime > HOLD_MS) {
-                    recentFrequencies = [];
-                    showIdle();
+                    resetReadings();
                 }
                 return;
             }
 
             lastHeardTime = now;
             recentFrequencies.push(frequency);
-            if (recentFrequencies.length > SMOOTHING_READINGS) {
+            const smoothingReadings = mode === 'notes' && smoothVibrato ? VIBRATO_SMOOTHING_READINGS : SMOOTHING_READINGS;
+            while (recentFrequencies.length > smoothingReadings) {
                 recentFrequencies.shift();
             }
             const smoothedFrequency = median(recentFrequencies);
 
-            const strings = INSTRUMENTS[instrument].strings;
-            const target = selectedString === 'auto'
-                ? nearestString(strings, smoothedFrequency)
-                : strings.find(string => string.name === selectedString);
+            let target;
+            if (mode === 'notes') {
+                target = nearestNote(smoothedFrequency);
+            } else {
+                const strings = INSTRUMENTS[instrument].strings;
+                target = selectedString === 'auto'
+                    ? nearestString(strings, smoothedFrequency)
+                    : strings.find(string => string.name === selectedString);
+            }
             const cents = 1200 * Math.log2(smoothedFrequency / target.frequency);
             showReading(target, smoothedFrequency, cents);
         }
@@ -568,22 +658,36 @@
                 return null;
             }
 
-            // multiples of the period (lower octaves) line up nearly as well as the period itself, so rather than
+            // the true top of each peak usually falls between two samples: fit a parabola through the peak and its
+            // neighbors to estimate where the real top is, and how high it is
+            const tops = peaks.map(peak => {
+                const before = similarity[peak - 1];
+                const at = similarity[peak];
+                const after = similarity[peak + 1];
+                const curve = before - 2 * at + after;
+                const shift = curve === 0 ? 0 : (before - after) / (2 * curve);
+                return { lag: peak + shift, height: at - (before - after) * shift / 4 };
+            });
+
+            // multiples of the period (lower notes) line up nearly as well as the period itself, so rather than
             // taking the highest peak, take the first peak that is nearly as high as the highest one
-            const highest = Math.max(...peaks.map(peak => similarity[peak]));
-            const period = peaks.find(peak => similarity[peak] >= 0.9 * highest);
-            if (similarity[period] < MIN_CLARITY) {
-                return null;
+            const highest = Math.max(...tops.map(top => top.height));
+            let period = tops.find(top => top.height >= PEAK_THRESHOLD * highest);
+
+            // then check the octave below: if the sound lines up clearly better at twice the period, the note is
+            // really an octave lower (see OCTAVE_THRESHOLD)
+            while (true) {
+                const double = tops.find(top => Math.abs(top.lag - 2 * period.lag) <= 0.03 * period.lag);
+                if (!double || period.height >= OCTAVE_THRESHOLD * double.height) {
+                    break;
+                }
+                period = double;
             }
 
-            // the true period usually falls between two samples: fit a parabola through the peak and its neighbors
-            // to estimate where the real top is
-            const before = similarity[period - 1];
-            const at = similarity[period];
-            const after = similarity[period + 1];
-            const curve = before - 2 * at + after;
-            const shift = curve === 0 ? 0 : (before - after) / (2 * curve);
-            return sampleRate / (period + shift);
+            if (period.height < MIN_CLARITY) {
+                return null;
+            }
+            return sampleRate / period.lag;
         }
 
         // ── Helpers ──────────────────────────────────────────────────────────
@@ -604,6 +708,60 @@
                 }
             }
             return nearest;
+        }
+
+        // the remainder of number divided by divisor, which unlike % is never negative (e.g. mod(-1, 12) is 11)
+        function mod(number, divisor) {
+            return ((number % divisor) + divisor) % divisor;
+        }
+
+        // the note letters in order along the chain of fifths, from F (4 fifths below A) to B (2 fifths above A)
+        const LETTERS_BY_FIFTHS = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
+
+        // the name of the note a number of fifths above A (negative for below), e.g. 0 is A, 3 is F♯ and -5 is B♭.
+        // Going up by 7 fifths gives the same letter again with one more sharp.
+        function noteNameByFifths(fifths) {
+            const stepsFromF = fifths + 4;
+            const letter = LETTERS_BY_FIFTHS[mod(stepsFromF, 7)];
+            const sharps = Math.floor(stepsFromF / 7); // negative for flats
+            return letter + (sharps > 0 ? '♯'.repeat(sharps) : '♭'.repeat(-sharps));
+        }
+
+        // the octave number of a note (as in C4 for middle C, which starts each octave), from the number of fifths
+        // above A and its pitch in cents above A4. The octave goes by the letter, so B♯3 is in octave 3 even though
+        // it sounds like C4: so first take away the sharps or flats, to get the pitch of the plain letter.
+        function octaveOf(fifths, centsAboveA4) {
+            const sharps = Math.floor((fifths + 4) / 7);
+            const semitonesAboveA4 = Math.round((centsAboveA4 - sharps * 100) / 100);
+            const semitonesAboveC0 = semitonesAboveA4 + 57; // A4 is 4 octaves and 9 semitones above C0
+            return Math.floor(semitonesAboveC0 / 12);
+        }
+
+        // In Any note mode, the in tune note nearest to frequency, in the chosen intonation system, as
+        // { name, frequency }. The note being shown (currentNote) is kept unless another note is clearly closer.
+        function nearestNote(frequency) {
+            const centsAboveA4 = 1200 * Math.log2(frequency / REFERENCE_A);
+
+            // for each of the 12 notes, find the octave closest to the pitch, then pick the closest of those
+            let nearest = null;
+            for (const fifths of NOTE_FIFTHS) {
+                const noteCents = INTONATIONS[intonation].centsAboveA(fifths);
+                const octaves = Math.round((centsAboveA4 - noteCents) / 1200);
+                const cents = noteCents + octaves * 1200;
+                if (!nearest || Math.abs(centsAboveA4 - cents) < Math.abs(centsAboveA4 - nearest.cents)) {
+                    nearest = { fifths, cents };
+                }
+            }
+
+            const switchToNearest = !currentNote ||
+                Math.abs(centsAboveA4 - currentNote.cents) - Math.abs(centsAboveA4 - nearest.cents) >= NOTE_SWITCH_MARGIN_CENTS;
+            if (switchToNearest) {
+                currentNote = nearest;
+            }
+            return {
+                name: noteNameByFifths(currentNote.fifths) + octaveOf(currentNote.fifths, currentNote.cents),
+                frequency: REFERENCE_A * Math.pow(2, currentNote.cents / 1200)
+            };
         }
 
         // a point on the dial at the given distance from its center, and angle in degrees from straight up
@@ -691,6 +849,19 @@
             }
         }
 
+        // adds a button for each intonation system in INTONATIONS
+        function showIntonationButtons() {
+            const container = document.getElementById('intonationButtons');
+            for (const name in INTONATIONS) {
+                const button = document.createElement('button');
+                button.className = 'choice-btn intonation-btn';
+                button.dataset.intonation = name;
+                button.onclick = () => selectIntonation(name);
+                button.textContent = INTONATIONS[name].label;
+                container.appendChild(button);
+            }
+        }
+
         // turns the needle to show a number of cents, keeping it within the ends of the dial
         function showNeedle(cents) {
             const clamped = Math.max(-DIAL_RANGE_CENTS, Math.min(DIAL_RANGE_CENTS, cents));
@@ -711,8 +882,11 @@
             noteName.classList.toggle('in-tune', inTune);
             noteName.classList.toggle('out-of-tune', !inTune);
 
+            // open strings are tuned with the pegs or fine tuners, other notes by moving the finger
             let hint = 'In tune';
-            if (!inTune) {
+            if (!inTune && mode === 'notes') {
+                hint = cents < 0 ? 'Flat - play higher' : 'Sharp - play lower';
+            } else if (!inTune) {
                 hint = cents < 0 ? 'Flat - tune up' : 'Sharp - tune down';
             }
             document.getElementById('hint').textContent = hint;
@@ -738,7 +912,11 @@
             noteName.textContent = '-';
             noteName.classList.remove('in-tune', 'out-of-tune');
 
-            document.getElementById('hint').textContent = audioContext ? 'Listening... play an open string' : '';
+            let hint = '';
+            if (audioContext) {
+                hint = mode === 'notes' ? 'Listening... play a note' : 'Listening... play an open string';
+            }
+            document.getElementById('hint').textContent = hint;
             document.getElementById('details').textContent = '';
             document.querySelectorAll('.string-btn').forEach(button => button.classList.remove('heard'));
         }
@@ -762,18 +940,61 @@
             });
 
             // start again in Auto mode with no previous readings, as the old instrument's strings no longer apply
-            recentFrequencies = [];
             showStringButtons();
             selectString('auto');
+            resetReadings();
+        }
+
+        // called by the mode buttons, and on page load: 'strings' to tune the open strings, or 'notes' for Any note
+        // mode. Shows that mode's settings, and remembers the choice in this browser for next time.
+        function selectMode(name) {
+            mode = name;
+            localStorage.setItem('mode', name);
+            document.querySelectorAll('.mode-btn').forEach(button => {
+                button.classList.toggle('selected', button.dataset.mode === name);
+            });
+            document.getElementById('stringsSettings').hidden = name !== 'strings';
+            document.getElementById('notesSettings').hidden = name !== 'notes';
+            resetReadings();
+        }
+
+        // called by the intonation system buttons, and on page load: switches the intonation system for Any note
+        // mode, and remembers the choice in this browser for next time
+        function selectIntonation(name) {
+            intonation = name;
+            localStorage.setItem('intonation', name);
+            document.querySelectorAll('.intonation-btn').forEach(button => {
+                button.classList.toggle('selected', button.dataset.intonation === name);
+            });
+            document.getElementById('intonationHelp').textContent = INTONATIONS[name].help;
+            resetReadings();
+        }
+
+        // called by the "Smooth out vibrato" checkbox, and on page load: remembers the choice in this browser
+        function selectVibratoSmoothing(on) {
+            smoothVibrato = on;
+            localStorage.setItem('smoothVibrato', on);
+            document.getElementById('vibratoCheckbox').checked = on;
+        }
+
+        // forgets the readings so far, e.g. after changing a setting, and goes back to the resting state
+        function resetReadings() {
+            recentFrequencies = [];
+            currentNote = null;
             showIdle();
         }
 
         // ── Page setup ───────────────────────────────────────────────────────
 
         drawDial();
-        // use the instrument chosen last time in this browser, or the violin the first time
+        showIntonationButtons();
+        // use the settings chosen last time in this browser, or the defaults the first time
         const savedInstrument = localStorage.getItem('instrument');
         selectInstrument(INSTRUMENTS[savedInstrument] ? savedInstrument : 'violin');
+        selectMode(localStorage.getItem('mode') === 'notes' ? 'notes' : 'strings');
+        const savedIntonation = localStorage.getItem('intonation');
+        selectIntonation(INTONATIONS[savedIntonation] ? savedIntonation : DEFAULT_INTONATION);
+        selectVibratoSmoothing(localStorage.getItem('smoothVibrato') === 'true');
     </script>
 </body>
 </html>
