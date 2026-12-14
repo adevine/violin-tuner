@@ -357,6 +357,8 @@
             </div>
             <!-- explains the chosen intonation system, filled in by selectIntonation() -->
             <p id="intonationHelp" class="help-text"></p>
+            <!-- says which open strings are out of tune in the chosen key, filled in by showOpenStringsHelp() -->
+            <p id="openStringsHelp" class="help-text"></p>
         </div>
     </div>
 
@@ -413,10 +415,28 @@
         // a pure fifth (3/2) in cents: slightly more than the 700 cents of an equal tempered fifth
         const PURE_FIFTH_CENTS = 1200 * Math.log2(3 / 2);
 
+        // the pure intervals of just intonation, from the key note up to each of the 12 notes of the key (see
+        // keyNotes()), by the note's number of fifths above the key note (negative for below)
+        const JUST_RATIOS = {
+            '-5': 16 / 15, // lowered 2nd, e.g. E♭ in D
+            '-4': 8 / 5,   // minor 6th, e.g. B♭ in D
+            '-3': 6 / 5,   // minor 3rd, e.g. F in D
+            '-2': 9 / 5,   // minor 7th, e.g. C in D
+            '-1': 4 / 3,   // 4th, e.g. G in D
+            '0': 1,        // the key note, e.g. D
+            '1': 3 / 2,    // 5th, e.g. A in D
+            '2': 9 / 8,    // 2nd, e.g. E in D
+            '3': 5 / 3,    // major 6th, e.g. B in D
+            '4': 5 / 4,    // major 3rd, e.g. F♯ in D
+            '5': 15 / 8,   // major 7th (leading tone), e.g. C♯ in D
+            '6': 45 / 32   // raised 4th, e.g. G♯ in D
+        };
+
         // the intonation systems for Any note mode. Each note is identified by how many pure fifths it is above A
-        // (or below A, if negative): see noteNameByFifths(). centsAboveA gives a note's pitch in cents above A, which
-        // may be more than an octave: the octave is worked out separately. usesKey is true when the notes depend on
-        // the key chosen in the key dropdown.
+        // (or below A, if negative): see noteNameByFifths(). centsAboveA(fifths, keyNote) gives a note's pitch in
+        // cents above A, which may be more than an octave: the octave is worked out separately. keyNote is the key
+        // note, also as a number of fifths above A. usesKey is true when the notes depend on the key chosen in the
+        // key dropdown.
         const INTONATIONS = {
             equal: {
                 label: 'Equal temperament',
@@ -431,6 +451,13 @@
                 usesKey: true,
                 // every fifth is a pure fifth
                 centsAboveA: fifths => fifths * PURE_FIFTH_CENTS
+            },
+            just: {
+                label: 'Just',
+                help: 'Just intonation, as when playing against a drone on the key note: every note is a pure interval from the key note (e.g. the major third is 5/4), and the key note is tuned in pure fifths from A = 440 Hz, like the open strings. The 3rd, 6th and 7th of the key are 21.5 cents lower than in Pythagorean. This checks single notes against the key note, not double stops, where the upper note is tuned to the lower one.',
+                usesKey: true,
+                // the key note, tuned in pure fifths from A, then the pure interval up from the key note
+                centsAboveA: (fifths, keyNote) => keyNote * PURE_FIFTH_CENTS + 1200 * Math.log2(JUST_RATIOS[fifths - keyNote])
             }
         };
 
@@ -655,12 +682,17 @@
             return Math.floor(semitonesAboveC0 / 12);
         }
 
+        // the key note Any note mode uses, as a number of fifths above A: the chosen key, or D for equal temperament
+        function currentKeyNote() {
+            return INTONATIONS[intonation].usesKey ? key : EQUAL_TEMPERAMENT_SPELLING_KEY;
+        }
+
         // The 12 notes Any note mode compares against, as numbers of fifths above A: the notes from 5 fifths below
         // the key note to 6 fifths above it. This covers the major scale, the natural, harmonic and melodic minor
         // scales, the raised 4th and the lowered 2nd, so major and minor keys on the same key note share the same
         // notes. E.g. D gives E♭ B♭ F C G D A E B F♯ C♯ G♯, and E gives F C G D A E B F♯ C♯ G♯ D♯ A♯.
         function keyNotes() {
-            const keyNote = INTONATIONS[intonation].usesKey ? key : EQUAL_TEMPERAMENT_SPELLING_KEY;
+            const keyNote = currentKeyNote();
             const notes = [];
             for (let fifths = keyNote - 5; fifths <= keyNote + 6; fifths++) {
                 notes.push(fifths);
@@ -676,7 +708,7 @@
             // for each of the 12 notes, find the octave closest to the pitch, then pick the closest of those
             let nearest = null;
             for (const fifths of keyNotes()) {
-                const noteCents = INTONATIONS[intonation].centsAboveA(fifths);
+                const noteCents = INTONATIONS[intonation].centsAboveA(fifths, currentKeyNote());
                 const octaves = Math.round((centsAboveA4 - noteCents) / 1200);
                 const cents = noteCents + octaves * 1200;
                 if (!nearest || Math.abs(centsAboveA4 - cents) < Math.abs(centsAboveA4 - nearest.cents)) {
@@ -804,6 +836,52 @@
             }
         }
 
+        // In intonation systems that use a key, says which of the instrument's open strings are out of tune in the
+        // chosen key. In just intonation, an open string that is the 3rd, 6th or 7th of the key is 21.5 cents (a
+        // "syntonic comma") sharp, e.g. the open E and A in C major, and a fingered note should be used instead.
+        function showOpenStringsHelp() {
+            const sharp = [];
+            const flat = [];
+            let difference = 0;
+            if (INTONATIONS[intonation].usesKey) {
+                for (const string of INSTRUMENTS[instrument].strings) {
+                    // the string's note in this key, if it is one of the key's notes
+                    const fifths = keyNotes().find(note => noteNameByFifths(note) === string.name);
+                    if (fifths === undefined) {
+                        continue;
+                    }
+                    // how far the open string is from the in tune note, within an octave
+                    const stringCents = 1200 * Math.log2(string.frequency / REFERENCE_A);
+                    const noteCents = INTONATIONS[intonation].centsAboveA(fifths, currentKeyNote());
+                    const cents = mod(stringCents - noteCents + 600, 1200) - 600;
+                    if (Math.abs(cents) > 0.5) {
+                        (cents > 0 ? sharp : flat).push(string.name);
+                        difference = Math.abs(cents);
+                    }
+                }
+            }
+
+            const keyName = noteNameByFifths(key);
+            const sentences = [];
+            if (sharp.length > 0) {
+                sentences.push('In the key of ' + keyName + ', the open ' + listOfNames(sharp) + (sharp.length > 1 ? ' strings are ' : ' string is ') +
+                    difference.toFixed(1) + ' cents sharp, so use a fingered note instead.');
+            }
+            if (flat.length > 0) {
+                sentences.push('In the key of ' + keyName + ', the open ' + listOfNames(flat) + (flat.length > 1 ? ' strings are ' : ' string is ') +
+                    difference.toFixed(1) + ' cents flat, so use a fingered note instead.');
+            }
+            document.getElementById('openStringsHelp').textContent = sentences.join(' ');
+        }
+
+        // a list of names as text, e.g. "E", "E and A", or "D, G and A"
+        function listOfNames(names) {
+            if (names.length === 1) {
+                return names[0];
+            }
+            return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+        }
+
         // turns the needle to show a number of cents, keeping it within the ends of the dial
         function showNeedle(cents) {
             const clamped = Math.max(-DIAL_RANGE_CENTS, Math.min(DIAL_RANGE_CENTS, cents));
@@ -884,6 +962,7 @@
             // start again in Auto mode with no previous readings, as the old instrument's strings no longer apply
             showStringButtons();
             selectString('auto');
+            showOpenStringsHelp();
             resetReadings();
         }
 
@@ -910,6 +989,7 @@
             });
             document.getElementById('intonationHelp').textContent = INTONATIONS[name].help;
             document.getElementById('keyRow').hidden = !INTONATIONS[name].usesKey;
+            showOpenStringsHelp();
             resetReadings();
         }
 
@@ -919,6 +999,7 @@
             key = fifths;
             localStorage.setItem('key', fifths);
             document.getElementById('keySelect').value = fifths;
+            showOpenStringsHelp();
             resetReadings();
         }
 
