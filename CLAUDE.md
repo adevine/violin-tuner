@@ -79,6 +79,12 @@ Possible later additions:
 - iPhones and iPads have no install prompt: Share, then "Add to Home Screen".
 - Tested in Node: the manifest is valid and its icons exist, every file linked from index.html and in `FILES` exists, and the service worker fetches fresh with no-cache, saves a copy, falls back to the copy offline, and leaves other sites and non-GET requests alone. Tested installed and offline on a Mac; not yet tested on a phone.
 
+### Done: tidier layout for phones (2026-12-13)
+
+- The instructions are hidden behind a "?" button at the right of the header (`toggleInstructions()`), so the dial fits on a phone screen without scrolling.
+- Less empty space: the error message line is hidden when empty, and the dial's SVG is trimmed to the drawing (`viewBox` 0 0 300 161, pivot at y = 146). The space that was below the reading is now split evenly above and below the dial, to center it between the buttons.
+- The string buttons and the choice buttons are narrower everywhere (no phone-only rules), and Equal temperament's button says "Equal temp.", so Auto plus four strings, and the three intonation buttons, each fit in one row on an iPhone 16 (393 pixels wide; the strings fit down to 375 pixels). Checked by rendering the rows with macOS Quick Look.
+
 ### Next steps
 
 - Metronome.

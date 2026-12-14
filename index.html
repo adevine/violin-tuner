@@ -33,12 +33,32 @@
         }
         header {
             background-color: var(--green);
+            position: relative; /* for the ? button on its right */
         }
         h1 {
             color: white;
-            padding: 20px;
+            padding: 20px 60px; /* room on both sides for the ? button, keeping the heading centered */
             margin: 0;
             text-align: center;
+        }
+        /* the round ? button on the right of the header, which shows or hides the instructions */
+        #helpBtn {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.7);
+            font-size: 1.1em;
+            font-weight: bold;
+        }
+        #helpBtn:hover,
+        #helpBtn[aria-expanded="true"] {
+            background-color: rgba(255, 255, 255, 0.35);
         }
 
         /* ── Main card holding the tuner ─────────────────────────────────── */
@@ -51,8 +71,10 @@
             box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
             padding: 20px;
         }
+        /* the instructions at the top of the card, hidden until the ? button in the header is clicked */
         .instructions {
             text-align: center;
+            margin-top: 0;
             margin-bottom: 20px;
             color: #333;
         }
@@ -88,7 +110,11 @@
         #message {
             text-align: center;
             color: var(--red);
-            min-height: 1.2em;
+            margin: 10px 0 0;
+        }
+        /* no space is kept for the message when there isn't one */
+        #message:empty {
+            display: none;
         }
 
         /* ── The dial ────────────────────────────────────────────────────── */
@@ -96,7 +122,7 @@
             display: block;
             width: 100%;
             max-width: 420px;
-            margin: 0 auto;
+            margin: 32px auto 0; /* about the same space above the dial as below it, before the buttons */
         }
         #dial .scale {
             fill: none;
@@ -124,7 +150,7 @@
         }
         /* the needle turns around the dial's center point (see DIAL_CENTER_X and DIAL_CENTER_Y in the script) */
         #needle {
-            transform-origin: 150px 170px;
+            transform-origin: 150px 146px;
             transition: transform 0.15s ease-out, opacity 0.3s;
             stroke: var(--red);
             fill: var(--red);
@@ -144,7 +170,7 @@
         #reading {
             text-align: center;
             color: #333;
-            margin-top: 6px;
+            margin-top: 0;
         }
         /* a circle for a single letter like "G", which widens into a pill for longer names like "F♯4" */
         #noteName {
@@ -170,7 +196,7 @@
         #hint {
             font-size: 1.2em;
             font-weight: bold;
-            margin: 10px 0 4px;
+            margin: 6px 0 4px;
             min-height: 1.2em;
         }
         #details {
@@ -187,7 +213,8 @@
             margin-bottom: 15px;
         }
         .choice-btn {
-            min-width: 90px;
+            min-width: 80px;
+            padding: 10px; /* narrow enough for three intonation buttons in a row on a phone */
             background-color: white;
             color: var(--blue);
             border: 2px solid var(--blue);
@@ -211,13 +238,14 @@
             display: flex;
             justify-content: center;
             flex-wrap: wrap;
-            gap: 10px;
-            margin-top: 20px;
+            gap: 6px;
+            margin-top: 10px;
             border-top: 1px solid #ddd;
             padding-top: 15px;
         }
         .string-btn {
-            min-width: 64px;
+            min-width: 52px;
+            padding: 8px 5px; /* narrow enough for Auto and four strings in a row on a phone */
             background-color: white;
             color: var(--blue);
             border: 2px solid var(--blue);
@@ -230,7 +258,7 @@
         }
         .string-btn small {
             display: block;
-            font-size: 0.65em;
+            font-size: 0.6em;
             font-weight: normal;
         }
         /* the selected button: either Auto, or the string the tuner is locked to */
@@ -254,7 +282,7 @@
 
         /* ── Any note mode settings: the intonation system and key ──────── */
         .note-settings {
-            margin-top: 20px;
+            margin-top: 10px;
             border-top: 1px solid #ddd;
             padding-top: 15px;
         }
@@ -289,19 +317,18 @@
                 margin: 12px;
                 padding: 15px;
             }
-            .string-btn {
-                min-width: 52px;
-                padding: 8px 10px;
-            }
         }
     </style>
 </head>
 <body>
     <header>
         <h1>String Instrument Tuner</h1>
+        <!-- shows or hides the instructions at the top of the card (see toggleInstructions()) -->
+        <button id="helpBtn" onclick="toggleInstructions()" title="How to use this tuner" aria-label="How to use this tuner" aria-expanded="false" aria-controls="instructions">?</button>
     </header>
     <div class="container">
-        <p class="instructions">
+        <!-- instructions, hidden until the ? button in the header is clicked -->
+        <p id="instructions" class="instructions" hidden>
             Click "Start listening" and allow microphone access, then play one note at a time.<br/>
             Choose "Open strings" to tune your instrument, or "Any note" to check the intonation of any note you play.<br/>
             The needle shows how far the note is from its correct pitch, and turns green when it is in tune.
@@ -327,11 +354,11 @@
         <p id="message" role="alert"></p>
 
         <!-- the dial: the scale, tick marks and labels are drawn by drawDial(), the needle is turned by showNeedle() -->
-        <svg id="dial" viewBox="0 0 300 185" aria-hidden="true">
+        <svg id="dial" viewBox="0 0 300 161" aria-hidden="true">
             <g id="dialMarks"></g>
             <g id="needle" class="idle">
-                <line x1="150" y1="170" x2="150" y2="42" stroke-width="4" stroke-linecap="round"></line>
-                <circle cx="150" cy="170" r="8"></circle>
+                <line x1="150" y1="146" x2="150" y2="18" stroke-width="4" stroke-linecap="round"></line>
+                <circle cx="150" cy="146" r="8"></circle>
             </g>
         </svg>
 
@@ -446,7 +473,7 @@
         // key dropdown.
         const INTONATIONS = {
             equal: {
-                label: 'Equal temperament',
+                label: 'Equal temp.',
                 help: 'Equal temperament, as on a piano, from A = 440 Hz. Open strings tuned in pure fifths read a few cents off (up to 6 cents on a C string).',
                 usesKey: false,
                 // every fifth is exactly 700 cents, so every semitone is exactly 100 cents
@@ -491,7 +518,7 @@
         const DIAL_ANGLE = 60;
         // the point the needle turns around, in the dial's SVG coordinates (also used in the #needle CSS)
         const DIAL_CENTER_X = 150;
-        const DIAL_CENTER_Y = 170;
+        const DIAL_CENTER_Y = 146;
         const DIAL_RADIUS = 133;
 
         // the highest frequency the pitch detection looks for, in Hz (the lowest is set for each instrument above).
@@ -879,6 +906,13 @@
                     difference.toFixed(1) + ' cents flat, so use a fingered note instead.');
             }
             document.getElementById('openStringsHelp').textContent = sentences.join(' ');
+        }
+
+        // called by the ? button in the header: shows or hides the instructions at the top of the card
+        function toggleInstructions() {
+            const instructions = document.getElementById('instructions');
+            instructions.hidden = !instructions.hidden;
+            document.getElementById('helpBtn').setAttribute('aria-expanded', !instructions.hidden);
         }
 
         // a list of names as text, e.g. "E", "E and A", or "D, G and A"
