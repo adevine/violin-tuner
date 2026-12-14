@@ -71,6 +71,14 @@ Possible later additions:
 - Checking double stops, which would need hearing two notes at once (much harder), or a workaround such as picking the lower note and then playing the upper one.
 - A hybrid Just option where notes named like an open string always use the open string's pitch.
 
+### Done: installable app (PWA) (2026-12-13)
+
+- `manifest.webmanifest`: name "String Instrument Tuner", short name "Tuner", standalone display, theme color the header green, icons in `images/` (192 and 512 pixels, listed for both "any" and "maskable", as the drawing stays within the central safe circle).
+- `service-worker.js`, registered at the end of index.html's script: network first. Every request for the site's own files is fetched fresh (`cache: 'no-cache'`, so the server is always checked) and a copy saved; saved copies are only used offline. So new pushes reach people straight away, with no version numbers to update. All files are also saved when the service worker installs, from its `FILES` list: **any new file the page needs must be added to `FILES`**, or the tuner won't work offline.
+- Icon: `images/icon.svg` is the source (a tuning dial with the needle straight up in the green in tune zone, with flat and sharp signs, in navy on cream to match the Practice Roulette icon). The PNGs (`icon-192.png`, `icon-512.png`, and the 180 pixel `apple-touch-icon.png` for iPhones and iPads) were rendered from it with macOS Quick Look (`qlmanage -t -s <size>`), as no other SVG converter is installed. Re-render them if the SVG changes.
+- iPhones and iPads have no install prompt: Share, then "Add to Home Screen".
+- Tested in Node: the manifest is valid and its icons exist, every file linked from index.html and in `FILES` exists, and the service worker fetches fresh with no-cache, saves a copy, falls back to the copy offline, and leaves other sites and non-GET requests alone. Tested installed and offline on a Mac; not yet tested on a phone.
+
 ### Next steps
 
 - Metronome.
