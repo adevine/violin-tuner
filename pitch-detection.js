@@ -15,8 +15,9 @@
 
 // ── Settings ─────────────────────────────────────────────────────────────
 
-// sounds quieter than this (root mean square of the samples, from 0 to 1) are treated as silence
-const MIN_VOLUME = 0.005;
+// sounds quieter than this (root mean square of the samples, from 0 to 1) are treated as silence. This is low, as phones
+// record quietly without automatic volume, and noise is already ignored by MIN_CLARITY.
+const MIN_VOLUME = 0.002;
 
 // how clearly a sound must repeat (from 0 to 1) to count as a note rather than noise
 const MIN_CLARITY = 0.85;

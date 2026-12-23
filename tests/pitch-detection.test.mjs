@@ -26,6 +26,12 @@ function makeTone(frequency, volumes, sampleRate) {
     }, 0));
 }
 
+// Makes a sound louder or quieter, so that its volume (root mean square) is volume
+function setVolume(samples, volume) {
+    const currentVolume = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length);
+    return samples.map(sample => sample * volume / currentVolume);
+}
+
 // The samples of a recording: a WAV file with one channel of 16 bit samples
 function readRecording(name) {
     const file = fs.readFileSync(path.join(import.meta.dirname, 'recordings', `${name}.wav`));
@@ -54,8 +60,8 @@ test('sounds without a clear note', async t => {
     const random = () => (seed = seed * 16807 % 2147483647) / 2147483647 * 2 - 1; // the same noise every time
     await t.test('silence', () => assert.equal(detect(new Float32Array(WINDOW_SIZE)), null));
     await t.test('noise', () => assert.equal(detect(new Float32Array(WINDOW_SIZE).map(() => random() * 0.2)), null));
-    await t.test('a very quiet note', () =>
-        assert.equal(detect(makeTone(440, [1], 44100).map(sample => sample * 0.02)), null));
+    await t.test('a note that is too quiet', () =>
+        assert.equal(detect(setVolume(makeTone(440, [1], 44100), 0.001)), null));
 });
 
 test('recordings of a violin', async t => {
@@ -72,12 +78,19 @@ test('recordings of a violin', async t => {
     for (const [name, frequency, description] of recordings) {
         const samples = readRecording(name);
         const wrong = [];
-        for (let start = 0; start + WINDOW_SIZE <= samples.length; start += 2205) { // every 50 milliseconds
-            const pitch = detectPitch(samples.subarray(start, start + WINDOW_SIZE), 44100, 100, MAX_FREQUENCY);
+        const wrongWhenQuiet = [];
+        const check = (samples, start, list) => {
+            const pitch = detectPitch(samples, 44100, 100, MAX_FREQUENCY);
             if (pitch === null || Math.abs(centsBetween(pitch, frequency)) > 25) {
-                wrong.push(`${pitch?.toFixed(1)} Hz at ${(start / 44100).toFixed(2)} s`);
+                list.push(`${pitch?.toFixed(1)} Hz at ${(start / 44100).toFixed(2)} s`);
             }
+        };
+        for (let start = 0; start + WINDOW_SIZE <= samples.length; start += 2205) { // every 50 milliseconds
+            const window = samples.subarray(start, start + WINDOW_SIZE);
+            check(window, start, wrong);
+            check(setVolume(window, 0.0025), start, wrongWhenQuiet); // as phones can record this quietly (MIN_VOLUME)
         }
         await t.test(description, () => assert.deepEqual(wrong, []));
+        await t.test(`${description}, recorded very quietly`, () => assert.deepEqual(wrongWhenQuiet, []));
     }
 });

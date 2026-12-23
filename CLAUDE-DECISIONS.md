@@ -10,6 +10,7 @@ Decisions that aren't obvious from the code, by feature. The ground rules are in
     - `OCTAVE_THRESHOLD` (0.97): a muted violin's open G was read an octave high, as its fundamental is weak. The sound lined up about 0.92 as well at half the period as at the full period.
     - `PEAK_THRESHOLD` (0.9): raising this instead fixed the G, but made the open A read as A / 3 (146.7 Hz) when the D string rings faintly along with it.
 - These were tuned with recordings of a real violin, kept in the git-ignored `scratch/` folder. Short clips of them are in `tests/recordings`, and the tests fail when either threshold is set to the other's value. The debug tool that downloaded raw microphone audio as a WAV file was removed again, but is in the git history.
+- `MIN_VOLUME` was lowered from 0.005 to 0.002, as a violin had to be played very loudly for an iPhone to hear it. The recordings also had soft notes below 0.005. In their silent parts nothing was read even at 0.0005, so it can go lower if needed. The price is reacting more to other clear sounds, such as someone playing in the next room.
 - Vibrato averaging was built and then removed. Someone checking their pitch is unlikely to be using vibrato, so it wasn't worth the extra option.
 
 Known limitations:

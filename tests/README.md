@@ -28,7 +28,7 @@ If Chrome isn't found, set the `CHROME_PATH` environment variable to where it is
 
 | File | What it covers |
 | --- | --- |
-| pitch-detection.test.mjs | Hearing the right note: computer-made notes from C2 to C7, silence and noise, and recordings of a violin. Doesn't need Chrome |
+| pitch-detection.test.mjs | Hearing the right note: computer-made notes from C2 to C7, silence and noise, and recordings of a violin, also when very quiet. Doesn't need Chrome |
 | tune.test.mjs | The Tune tab: the string buttons, the dial, each instrument, and starting and stopping the microphone |
 | play-along.test.mjs | The dial in the Play along tab: the intonation systems, the note names, and the key |
 | metronome.test.mjs | The clicks, the tempo, and whether the clicks disturb the dial |
