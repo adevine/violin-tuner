@@ -1010,6 +1010,8 @@
         let droneGain = null;        // its volume
         let droneSliderPosition = DEFAULT_DRONE_SLIDER; // the volume chosen with the slider
 
+        let wakeLock = null;         // keeps the screen on, while the dial, metronome or drone is on
+
         // ── Starting and stopping the tuner ──────────────────────────────────
 
         function toggleTuner() {
@@ -1033,6 +1035,7 @@
             showStartButton();
             showIdle();
             showWarnings();
+            updateWakeLock();
 
             try {
                 // echo cancellation, noise suppression and automatic volume are all turned off, as they are designed
@@ -1086,6 +1089,7 @@
             showStartButton();
             showIdle();
             showWarnings();
+            updateWakeLock();
         }
 
         // connects the microphone to the analyser: directly, or through filters that remove the metronome's clicks while
@@ -1174,6 +1178,7 @@
             planTimer = setInterval(planClicks, PLAN_INTERVAL_MS);
             showPlayButton('metronomeBtn', 'metronome', metronomeContext !== null);
             showWarnings();
+            updateWakeLock();
             connectMicrophone();
         }
 
@@ -1188,6 +1193,7 @@
             showBeat(null);
             showPlayButton('metronomeBtn', 'metronome', metronomeContext !== null);
             showWarnings();
+            updateWakeLock();
             connectMicrophone();
         }
 
@@ -1414,6 +1420,7 @@
 
             showPlayButton('droneBtn', 'drone', true);
             showWarnings();
+            updateWakeLock();
         }
 
         function stopDrone() {
@@ -1431,6 +1438,7 @@
             droneGain = null;
             showPlayButton('droneBtn', 'drone', false);
             showWarnings();
+            updateWakeLock();
         }
 
         // the note the drone plays, as { name, frequency }: the key note, as tuned in the chosen intonation system, in
@@ -1469,6 +1477,43 @@
             if (droneContext) {
                 droneGain.gain.setTargetAtTime(droneVolume(), droneContext.currentTime, 0.03);
             }
+        }
+
+        // ── Keeping the screen on ────────────────────────────────────────────
+
+        // keeps a phone's screen on while the dial, metronome or drone is on, and lets it turn off again after that.
+        // Called whenever one of them starts or stops, and when the user leaves the page or comes back to it, as the
+        // browser drops the wake lock when they leave.
+        async function updateWakeLock() {
+            const isInUse = () => audioContext !== null || metronomeContext !== null || droneContext !== null;
+            if (!isInUse()) {
+                if (wakeLock) {
+                    wakeLock.release();
+                    wakeLock = null;
+                }
+                return;
+            }
+            if (wakeLock || !navigator.wakeLock || document.visibilityState !== 'visible') {
+                return;
+            }
+
+            let newLock;
+            try {
+                newLock = await navigator.wakeLock.request('screen');
+            } catch (error) {
+                return; // e.g. when the battery is low: everything still works, but the screen may turn off
+            }
+            // while we were waiting, everything may have been stopped, or another call may have been quicker
+            if (wakeLock || !isInUse()) {
+                newLock.release();
+                return;
+            }
+            wakeLock = newLock;
+            wakeLock.addEventListener('release', () => {
+                if (wakeLock === newLock) {
+                    wakeLock = null;
+                }
+            });
         }
 
         // ── Helpers ──────────────────────────────────────────────────────────
@@ -1895,6 +1940,8 @@
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('service-worker.js');
         }
+
+        document.addEventListener('visibilitychange', updateWakeLock);
 
         drawDial();
         showIntonationButtons();

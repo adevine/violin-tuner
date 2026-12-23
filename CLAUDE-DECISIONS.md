@@ -54,6 +54,11 @@ Known limitations:
 - The sound is made without sound files. The pitch is completely steady, with no chorus or vibrato, so that the beats against an out of tune note are easy to hear. Only the volume moves a little.
 - Without headphones the dial can show the drone instead of the playing. This isn't filtered out, as the point of a drone is to tune to it by ear. A warning is shown while both are on.
 
+## Keeping the screen on
+
+- The screen stays on while the dial, metronome or drone is on, using the browser's Screen Wake Lock. The browser drops it when the user leaves the page, so it's requested again when they come back.
+- It can be refused (e.g. when the battery is low), and older browsers don't have it. Then the screen just turns off as usual, without a message, as nothing else depends on it.
+
 ## Installable app (PWA)
 
 - The service worker is network first, so new pushes reach people straight away, with no version numbers to update. Saved copies are only used offline.
