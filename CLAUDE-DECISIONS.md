@@ -9,7 +9,7 @@ Decisions that aren't obvious from the code, by feature. The ground rules are in
 - The two thresholds solve opposite problems, so don't change one without testing both cases:
     - `OCTAVE_THRESHOLD` (0.97): a muted violin's open G was read an octave high, as its fundamental is weak. The sound lined up about 0.92 as well at half the period as at the full period.
     - `PEAK_THRESHOLD` (0.9): raising this instead fixed the G, but made the open A read as A / 3 (146.7 Hz) when the D string rings faintly along with it.
-- These were tuned with recordings of a real violin, kept in the git-ignored `scratch/` folder. The debug tool that downloaded raw microphone audio as a WAV file was removed again, but is in the git history.
+- These were tuned with recordings of a real violin, kept in the git-ignored `scratch/` folder. Short clips of them are in `tests/recordings`, and the tests fail when either threshold is set to the other's value. The debug tool that downloaded raw microphone audio as a WAV file was removed again, but is in the git history.
 - Vibrato averaging was built and then removed. Someone checking their pitch is unlikely to be using vibrato, so it wasn't worth the extra option.
 
 Known limitations:

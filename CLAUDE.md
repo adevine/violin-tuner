@@ -19,7 +19,8 @@ Violin Tuner is a static website, hosted on Github Pages, which provides a simpl
 - No new dependencies, frameworks or services without asking first.
 - No special dashes anywhere (i.e. endash or emdash). Just use hyphens instead.
 - Styling is consistent with the Practice Roulette project.
-- Files that shouldn't be on the website (such as these notes) are listed in `_config.yml`.
+- Tests are in the `tests` folder, and use only Node's built-in test runner and Chrome. Run them all with `node --test` after every change to index.html, pitch-detection.js or service-worker.js, and add tests for new features. See tests/README.md.
+- Files that shouldn't be on the website (tests and these notes) are listed in `_config.yml`.
 - **Any new file the page needs must be added to `FILES` in service-worker.js**, or it won't work offline.
 - **Every browser storage name must start with `violinTuner`**: `violinTuner.someKey` for localStorage and sessionStorage keys (e.g. `violinTuner.mode`), and `violinTuner` for caches and IndexedDB databases. Never use a generic name such as `mode` or `key`. Storage belongs to the whole origin (https://www.alexdevine.com), not to a path, so /practice-roulette/, /call-and-response/ and any other app there read and write the same data, and equal names would overwrite each other. Also:
     - Never clear storage wholesale (e.g. `localStorage.clear()`), as that would delete the other apps' data too.
