@@ -1,0 +1,45 @@
+# Violin Tuner - how things work, and why
+
+Decisions that aren't obvious from the code, by feature. The ground rules are in [CLAUDE.md](CLAUDE.md), and the history is in git. Keep this up to date when a decision changes, but don't describe what the code already makes clear.
+
+## Pitch detection
+
+- `detectPitch()` in pitch-detection.js is our own McLeod Pitch Method, and stands alone, without depending on the page.
+- Echo cancellation, noise suppression and automatic volume are turned off for the microphone, as they are made for voices and distort instruments.
+- The two thresholds solve opposite problems, so don't change one without testing both cases:
+    - `OCTAVE_THRESHOLD` (0.97): a muted violin's open G was read an octave high, as its fundamental is weak. The sound lined up about 0.92 as well at half the period as at the full period.
+    - `PEAK_THRESHOLD` (0.9): raising this instead fixed the G, but made the open A read as A / 3 (146.7 Hz) when the D string rings faintly along with it.
+- These were tuned with recordings of a real violin, kept in the git-ignored `scratch/` folder. The debug tool that downloaded raw microphone audio as a WAV file was removed again, but is in the git history.
+- Vibrato averaging was built and then removed. Someone checking their pitch is unlikely to be using vibrato, so it wasn't worth the extra option.
+
+Known limitations:
+
+- A fingered note an octave above an open string (e.g. G4) is read an octave low if that open string rings along at about 15 dB below it or louder. That is nearly impossible to tell apart from a muted open G.
+- The A played straight after a loudly ringing D reads as a flat G for about 0.85 seconds.
+- High notes: readings are within 1 cent up to E6 and about 2 cents at A6, but get worse above that, and can be an octave wrong around A7. `MAX_FREQUENCY` is 2100 Hz (about C7). Not fixed, as players reaching those notes are unlikely to use this tuner. If it's needed later, measure across several repeats of the note and divide.
+
+## Open strings mode
+
+- The strings are always tuned in pure fifths from A = 440 Hz, whatever intonation system is chosen for Any note mode.
+
+## Any note mode
+
+- Equal temperament is the default, set by `DEFAULT_INTONATION`. Strings tuned in pure fifths read slightly off in it (G -3.9, D -2.0, E +2.0 cents, and the viola's and cello's C -5.9 cents, which shows as out of tune). This is correct.
+- Notes are identified by their number of fifths above A, not by semitones, as in Pythagorean D♯ and E♭ are different pitches (23.5 cents apart).
+- So Pythagorean needs a key too, to know which of the two is meant. A key's 12 notes run from 5 fifths below the key note to 6 above it. That covers major and all the minor scales, the raised 4th and the lowered 2nd, so major and minor keys share one entry in the key picker.
+- The key note is always tuned in pure fifths from A, as violinists tune key notes so that the open strings ring. So with G, D, A or E as the key, it matches the open string exactly.
+- Equal temperament has no key picker, and spells notes as in D, which suits the common string keys.
+- Just intonation accepts the syntonic comma. An open string that is the key's 3rd, 6th or 7th reads 21.5 cents off, e.g. the open A and E in C. This is correct: the player should use a fingered note there, and a note under the dial says so.
+- Just measures every note from the key note, as when practicing against a drone. It doesn't check double stops, where the upper note is tuned to the lower one instead, as the tuner only hears one note at a time.
+
+## Installable app (PWA)
+
+- The service worker is network first, so new pushes reach people straight away, with no version numbers to update. Saved copies are only used offline.
+- images/icon.svg is the source of the icon. The PNGs (512, 192 and, for iPhones and iPads, 180 pixels) are rendered from it with macOS Quick Look (`qlmanage -t -s <size>`). Re-render them if it changes. Keep the drawing within the central safe circle, as some systems crop icons to a circle.
+- iPhones and iPads don't offer to install the app. Users have to choose Share, then "Add to Home Screen".
+
+## Look of the page
+
+- The heading is "String Instrument Tuner", as it also tunes violas and cellos, but the tab title stays "Violin Tuner" to match the URL.
+- The dial should fit on a phone screen without scrolling, so the instructions are behind the `?` button in the header.
+- Each row of buttons should fit on one line on an iPhone 16 (393 pixels wide). The buttons are narrow enough for that everywhere, so there are no phone-only rules. This is also why the button says "Equal temp.".
