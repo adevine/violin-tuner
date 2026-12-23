@@ -61,7 +61,7 @@ test('sounds without a clear note', async t => {
     await t.test('silence', () => assert.equal(detect(new Float32Array(WINDOW_SIZE)), null));
     await t.test('noise', () => assert.equal(detect(new Float32Array(WINDOW_SIZE).map(() => random() * 0.2)), null));
     await t.test('a note that is too quiet', () =>
-        assert.equal(detect(setVolume(makeTone(440, [1], 44100), 0.001)), null));
+        assert.equal(detect(setVolume(makeTone(440, [1], 44100), 0.0005)), null));
 });
 
 test('recordings of a violin', async t => {
@@ -88,7 +88,7 @@ test('recordings of a violin', async t => {
         for (let start = 0; start + WINDOW_SIZE <= samples.length; start += 2205) { // every 50 milliseconds
             const window = samples.subarray(start, start + WINDOW_SIZE);
             check(window, start, wrong);
-            check(setVolume(window, 0.0025), start, wrongWhenQuiet); // as phones can record this quietly (MIN_VOLUME)
+            check(setVolume(window, 0.0012), start, wrongWhenQuiet); // as phones can record this quietly (MIN_VOLUME)
         }
         await t.test(description, () => assert.deepEqual(wrong, []));
         await t.test(`${description}, recorded very quietly`, () => assert.deepEqual(wrongWhenQuiet, []));
