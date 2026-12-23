@@ -1,8 +1,8 @@
 # Violin tuner and metronome tool for violinists and potentially other string musicians - project guide for Claude
 
-Violin Tuner is a static website, hosted on Github Pages, which provides a simple tuner app and metronome functionality for violinists. The tuner works for violin, viola and cello, and the page can be installed as an app that works offline. The metronome has not been built yet.
+Violin Tuner is a static website, hosted on Github Pages, which provides a simple tuner app and metronome functionality for violinists. The tuner works for violin, viola and cello, and the page can be installed as an app that works offline. The Play along tab has a metronome, and is getting a drone.
 
-**Read the relevant section of [CLAUDE-DECISIONS.md](CLAUDE-DECISIONS.md) before changing how any of these work:** pitch detection, the Tune tab, the Play along tab and its intonation systems, the installable app, or the look of the page. It explains how they work and why, including things that are easy to break without noticing.
+**Read the relevant section of [CLAUDE-DECISIONS.md](CLAUDE-DECISIONS.md) before changing how any of these work:** pitch detection, the Tune tab, the Play along tab and its intonation systems, the metronome, the installable app, or the look of the page. It explains how they work and why, including things that are easy to break without noticing.
 
 ## Structure of the project and architectural principles
 
@@ -30,7 +30,7 @@ Keep this section short: only what is in progress, and ideas for later. The plan
 
 In progress:
 
-- The Play along tab, with a metronome and a drone. See [CLAUDE-PLAN-PLAY-ALONG.md](CLAUDE-PLAN-PLAY-ALONG.md).
+- The drone in the Play along tab. See [CLAUDE-PLAN-PLAY-ALONG.md](CLAUDE-PLAN-PLAY-ALONG.md).
 
 Ideas for later:
 

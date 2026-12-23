@@ -33,6 +33,18 @@ Known limitations:
 - Just intonation accepts the syntonic comma. An open string that is the key's 3rd, 6th or 7th reads 21.5 cents off, e.g. the open A and E in C. This is correct: the player should use a fingered note there, and a note under the dial says so.
 - Just measures every note from the key note, as when practicing against a drone. It doesn't check double stops, where the upper note is tuned to the lower one instead, as the tuner only hears one note at a time.
 
+## Metronome
+
+- It has its own Web Audio context, separate from the tuner's, so it works without the microphone and never asks for it.
+- Clicks are planned slightly ahead in the audio context's own time, as timers aren't exact enough for a steady beat. Clicks that are already late are skipped, or a tab that was slowed down in the background would play them all at once.
+- It stops when the Tune tab is opened, as it has no Stop button there.
+- The microphone hears the clicks, and the dial can mistake them for notes. So there's a "Metronome pitch" setting:
+    - Low (1000 and 1600 Hz) is the default, as it sounds nicer. While it plays and the dial is listening, a warning suggests headphones or the high pitch.
+    - High (4500 Hz) is filtered out before it reaches the dial. 5000 Hz was too piercing, so the first beat isn't higher than the others, but louder and longer.
+- The filter for the high pitch is only used while it's playing. Its settings depend on each other: at 3500 Hz instead of 2600 Hz it let loud clicks through, and without the extra volume after it, quiet notes were no longer heard.
+- Tested by mixing the clicks with recordings of a violin: no wrong notes with the high pitch, also with sixteenths at 120 bpm.
+- Ignoring the microphone around each click doesn't work instead. A reading needs 93 milliseconds of sound, so with fast sixteenths there would be no readings at all.
+
 ## Installable app (PWA)
 
 - The service worker is network first, so new pushes reach people straight away, with no version numbers to update. Saved copies are only used offline.

@@ -386,12 +386,138 @@
             color: #333;
             margin-right: 6px;
         }
-        .key-row select {
+        select {
             padding: 8px;
             border: 1px solid #ccc;
             border-radius: 4px;
             font-size: 1em;
+            color: #333;
             background-color: white;
+        }
+
+        /* ── Play along tab: the metronome ───────────────────────────────── */
+        .tool {
+            margin-top: 14px;
+            border-top: 1px solid #ddd;
+            padding-top: 12px;
+            color: #333;
+        }
+        .tool-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .tool-heading h2 {
+            margin: 0;
+            font-size: 1.1em;
+        }
+        /* the Play button, which becomes a red Stop button */
+        .play-btn {
+            min-width: 84px;
+            padding: 12px 14px;
+            background-color: var(--green);
+            font-size: 1em;
+        }
+        .play-btn:hover {
+            background-color: var(--green-hover);
+        }
+        .play-btn.running {
+            background-color: var(--red);
+        }
+        .play-btn.running:hover {
+            background-color: var(--red-hover);
+        }
+        .tempo-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin: 8px 0;
+        }
+        .tempo-btn {
+            min-width: 48px;
+            min-height: 44px;
+            background-color: white;
+            color: var(--blue);
+            border: 2px solid var(--blue);
+            font-size: 1em;
+            font-weight: bold;
+            /* tapping quickly must not zoom in on a phone, and holding a button must not select its text */
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        .tempo-btn:hover {
+            background-color: #eaf4fb;
+        }
+        #tapBtn {
+            margin-left: 8px;
+        }
+        #tempoInput {
+            box-sizing: border-box;
+            width: 74px;
+            height: 48px;
+            padding: 0;
+            border: none;
+            border-bottom: 2px solid #ddd;
+            background: none;
+            color: #333;
+            font-family: inherit;
+            font-size: 1.8em;
+            font-weight: bold;
+            text-align: center;
+            /* without the browser's own small up and down arrows */
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+        #tempoInput::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+        }
+        .beats-row {
+            display: flex;
+            flex-wrap: wrap; /* the subdivision dropdown moves to its own line on a phone if there are many beats */
+            justify-content: center;
+            align-items: center;
+            gap: 8px 10px;
+        }
+        /* a dot for each beat in the bar, which lights up when the beat is played */
+        #beatDots {
+            display: flex;
+            gap: 9px;
+        }
+        .beat-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background-color: #ddd;
+        }
+        .beat-dot:first-child {
+            box-shadow: 0 0 0 2px white, 0 0 0 4px #bbb;
+        }
+        .beat-dot.on {
+            background-color: var(--blue);
+        }
+        .beat-dot.on:first-child {
+            background-color: var(--green);
+        }
+        /* a warning that the dial may show something else than the user's playing */
+        .warning-text {
+            margin: 8px 0 0;
+            padding: 8px 10px;
+            border-radius: 5px;
+            background-color: #fff4dc;
+            color: #7a4b00;
+            font-size: 0.85em;
+            line-height: 1.4;
+        }
+        /* a button that looks like a link in the text around it */
+        .link-btn {
+            padding: 0;
+            background: none;
+            color: inherit;
+            font-size: 1em;
+            font-weight: bold;
+            text-decoration: underline;
         }
 
         /* ── Settings ────────────────────────────────────────────────────── */
@@ -481,7 +607,7 @@
         <!-- instructions, hidden until the ? button in the header is clicked -->
         <p id="instructions" class="instructions" hidden>
             <b>Tune:</b> click "Start listening" and allow microphone access, then play one open string at a time.<br/>
-            <b>Play along:</b> click "Listen" to check the intonation of any note you play.<br/>
+            <b>Play along:</b> play with the metronome, and click "Listen" to check the intonation of any note you play.<br/>
             The needle shows how far the note is from its correct pitch, and turns green when it is in tune.<br/>
             Choose your instrument, and the intonation for Play along, in the settings (the gear button).
         </p>
@@ -529,6 +655,45 @@
             </div>
             <!-- says which open strings are out of tune in the chosen key, filled in by showOpenStringsHelp() -->
             <p id="openStringsHelp" class="help-text"></p>
+
+            <!-- the metronome. Its tempo, beats and subdivision are remembered in this browser. -->
+            <section class="tool">
+                <div class="tool-heading">
+                    <h2>Metronome</h2>
+                    <!-- note the text and color of this button are changed in showMetronomeButton() -->
+                    <button id="metronomeBtn" class="play-btn" onclick="toggleMetronome()" aria-label="Play metronome">Play</button>
+                </div>
+                <div class="tempo-row">
+                    <!-- holding down - or + keeps changing the tempo (see addTempoHold()) -->
+                    <button id="slowerBtn" class="tempo-btn" aria-label="Slower">-</button>
+                    <!-- the smallest and largest tempo are also in MIN_TEMPO and MAX_TEMPO -->
+                    <input id="tempoInput" type="number" inputmode="numeric" min="30" max="240" onchange="setTempo(this.value)" aria-label="Tempo in beats per minute">
+                    <span>bpm</span>
+                    <button id="fasterBtn" class="tempo-btn" aria-label="Faster">+</button>
+                    <button id="tapBtn" class="tempo-btn" onclick="tapTempo()" title="Tap the beat to set the tempo">Tap</button>
+                </div>
+                <div class="beats-row">
+                    <!-- the dots are added by selectBeatsPerBar() -->
+                    <div id="beatDots" aria-hidden="true"></div>
+                    <select id="beatsSelect" onchange="selectBeatsPerBar(Number(this.value))" aria-label="Beats in a bar">
+                        <option value="1">1 beat</option>
+                        <option value="2">2 beats</option>
+                        <option value="3">3 beats</option>
+                        <option value="4">4 beats</option>
+                        <option value="5">5 beats</option>
+                        <option value="6">6 beats</option>
+                    </select>
+                    <!-- the values are the number of clicks per beat -->
+                    <select id="subdivisionSelect" onchange="selectSubdivision(Number(this.value))" aria-label="Subdivision">
+                        <option value="1">Quarters</option>
+                        <option value="2">Eighths</option>
+                        <option value="3">Triplets</option>
+                        <option value="4">Sixteenths</option>
+                    </select>
+                </div>
+                <!-- only shown when the dial can hear the metronome (see showMetronomeWarning()) -->
+                <p id="metronomeWarning" class="warning-text" hidden>The dial may pick up the metronome. Use headphones, or choose the high pitch in the <button class="link-btn" onclick="openSettings()">settings</button>.</p>
+            </section>
         </div>
     </div>
 
@@ -553,6 +718,13 @@
             <div id="intonationButtons" class="choice-buttons"></div>
             <!-- explains the chosen intonation system, filled in by selectIntonation() -->
             <p id="intonationHelp" class="help-text"></p>
+
+            <h3>Metronome pitch</h3>
+            <div class="choice-buttons">
+                <button class="choice-btn metronome-pitch-btn" data-pitch="low" onclick="selectMetronomePitch('low')">Low</button>
+                <button class="choice-btn metronome-pitch-btn" data-pitch="high" onclick="selectMetronomePitch('high')">High</button>
+            </div>
+            <p class="help-text">The dial can pick up the low pitch through the microphone, and show notes you aren't playing. It ignores the high pitch.</p>
 
             <button id="closeSettingsBtn" onclick="document.getElementById('settingsDialog').close()">Done</button>
         </div>
@@ -705,10 +877,50 @@
         // after this long without hearing a note, in milliseconds, the dial goes back to its resting state
         const HOLD_MS = 1000;
 
+        // the slowest and fastest tempo of the metronome, in beats per minute, and the one used until the user picks
+        // another one
+        const MIN_TEMPO = 30;
+        const MAX_TEMPO = 240;
+        const DEFAULT_TEMPO = 92;
+
+        // the two sounds of the metronome (see playClick()). Frequencies are in Hz, times in seconds, and volumes from
+        // 0 to 1. betweenVolume is for the clicks between the beats.
+        //
+        // The microphone hears the metronome too, and the low clicks are in the range of the instruments, so the dial
+        // can mistake them for notes. The high clicks are far above MAX_FREQUENCY, so they can be filtered out (see
+        // connectMicrophone()). Anything higher is unpleasant to listen to, so their first beat isn't higher than the
+        // others, but louder and longer. They fade in briefly, as a sudden start contains lower sounds too.
+        const METRONOME_PITCHES = {
+            low: {
+                frequency: 1000, firstBeatFrequency: 1600,
+                volume: 0.5, firstBeatVolume: 0.5, betweenVolume: 0.2,
+                fadeIn: 0, length: 0.05, firstBeatLength: 0.05
+            },
+            high: {
+                frequency: 4500, firstBeatFrequency: 4500,
+                volume: 0.4, firstBeatVolume: 0.8, betweenVolume: 0.15,
+                fadeIn: 0.002, length: 0.05, firstBeatLength: 0.1
+            }
+        };
+
+        // the filter that keeps the high clicks away from the dial: how many low pass filters in a row, and the
+        // frequency in Hz above which they remove sound. The filters also make notes a little quieter, so the volume is
+        // raised again, or quiet notes would no longer be heard (see MIN_VOLUME in pitch-detection.js).
+        const CLICK_FILTERS = 4;
+        const CLICK_FILTER_FREQUENCY = 2600;
+        const CLICK_FILTER_VOLUME = 1.5;
+
+        // clicks are planned this long ahead, in seconds, and we check this often for new ones to plan, in milliseconds.
+        // The browser plays planned sounds at exactly the right time, while timers can be a little late.
+        const PLAN_AHEAD = 0.12;
+        const PLAN_INTERVAL_MS = 25;
+
         // ── State ────────────────────────────────────────────────────────────
 
         let audioContext = null;     // the Web Audio context, while the tuner is running
         let microphoneStream = null; // the microphone stream, while the tuner is running
+        let microphoneSource = null; // the microphone as a source of sound in audioContext
+        let clickFilters = [];       // the filters between the microphone and analyser (see connectMicrophone())
         let analyser = null;         // gives us the latest microphone samples
         let samples = null;          // buffer the samples are copied into
         let analyzeTimer = null;     // the setInterval timer that calls analyze()
@@ -720,6 +932,16 @@
         let intonation = DEFAULT_INTONATION; // the intonation system for the Play along tab, one of the keys of INTONATIONS
         let key = DEFAULT_KEY;       // the key note for intonation systems that use a key, as a number of fifths above A
         let currentNote = null;      // in the Play along tab, the note being shown: { fifths, cents } (see nearestNote())
+
+        let metronomeContext = null; // the metronome's own Web Audio context, while it is playing
+        let planTimer = null;        // the setInterval timer that calls planClicks()
+        let nextClickTime = 0;       // when the next click is due, in metronomeContext's time
+        let nextClick = 0;           // the number of the next click, counting from 0 at the start of a bar
+        let tempo = DEFAULT_TEMPO;   // in beats per minute
+        let beatsPerBar = 4;
+        let subdivision = 1;         // the number of clicks per beat: 1 for quarters, up to 4 for sixteenths
+        let metronomePitch = 'low';  // one of the keys of METRONOME_PITCHES
+        let tapTimes = [];           // when the Tap button was last clicked, from performance.now()
 
         // ── Starting and stopping the tuner ──────────────────────────────────
 
@@ -743,6 +965,7 @@
             audioContext = new AudioContext();
             showStartButton();
             showIdle();
+            showMetronomeWarning();
 
             try {
                 // echo cancellation, noise suppression and automatic volume are all turned off, as they are designed
@@ -772,7 +995,8 @@
             await audioContext.resume();
             analyser = audioContext.createAnalyser();
             analyser.fftSize = WINDOW_SIZE;
-            audioContext.createMediaStreamSource(microphoneStream).connect(analyser);
+            microphoneSource = audioContext.createMediaStreamSource(microphoneStream);
+            connectMicrophone();
             samples = new Float32Array(analyser.fftSize);
             recentFrequencies = [];
             analyzeTimer = setInterval(analyze, ANALYZE_INTERVAL_MS);
@@ -789,9 +1013,43 @@
                 audioContext.close();
                 audioContext = null;
             }
+            microphoneSource = null;
+            clickFilters = [];
             analyser = null;
             showStartButton();
             showIdle();
+            showMetronomeWarning();
+        }
+
+        // connects the microphone to the analyser: directly, or through filters that remove the metronome's clicks while
+        // it is playing its high pitch. Called again whenever that changes.
+        function connectMicrophone() {
+            if (!microphoneSource) {
+                return; // the tuner isn't running
+            }
+            microphoneSource.disconnect();
+            clickFilters.forEach(filter => filter.disconnect());
+            clickFilters = [];
+
+            if (metronomeContext && metronomePitch === 'high') {
+                for (let i = 0; i < CLICK_FILTERS; i++) {
+                    const filter = audioContext.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.value = CLICK_FILTER_FREQUENCY;
+                    filter.Q.value = -3; // in decibels: the sharpest filter that doesn't make any notes louder
+                    clickFilters.push(filter);
+                }
+                const volume = audioContext.createGain();
+                volume.gain.value = CLICK_FILTER_VOLUME;
+                clickFilters.push(volume);
+            }
+
+            let last = microphoneSource;
+            for (const filter of clickFilters) {
+                last.connect(filter);
+                last = filter;
+            }
+            last.connect(analyser);
         }
 
         // ── Listening to the microphone ──────────────────────────────────────
@@ -829,6 +1087,205 @@
             }
             const cents = 1200 * Math.log2(smoothedFrequency / target.frequency);
             showReading(target, smoothedFrequency, cents);
+        }
+
+        // ── Metronome ────────────────────────────────────────────────────────
+
+        function toggleMetronome() {
+            if (metronomeContext) {
+                stopMetronome();
+            } else {
+                startMetronome();
+            }
+        }
+
+        // starts the metronome on the first beat of a bar. This doesn't need the microphone.
+        function startMetronome() {
+            metronomeContext = new AudioContext();
+            metronomeContext.resume();
+            startBar();
+            planTimer = setInterval(planClicks, PLAN_INTERVAL_MS);
+            showMetronomeButton();
+            showMetronomeWarning();
+            connectMicrophone();
+        }
+
+        function stopMetronome() {
+            if (!metronomeContext) {
+                return;
+            }
+            clearInterval(planTimer);
+            planTimer = null;
+            metronomeContext.close(); // this also stops the clicks that are already planned
+            metronomeContext = null;
+            showBeat(null);
+            showMetronomeButton();
+            showMetronomeWarning();
+            connectMicrophone();
+        }
+
+        // makes the next click the first beat of a bar, e.g. after changing the number of beats
+        function startBar() {
+            nextClick = 0;
+            nextClickTime = metronomeContext.currentTime + PLAN_AHEAD + 0.03; // after any clicks that are already planned
+        }
+
+        // called every PLAN_INTERVAL_MS while the metronome is playing: plans the clicks that are due soon
+        function planClicks() {
+            const context = metronomeContext;
+            while (nextClickTime < context.currentTime + PLAN_AHEAD) {
+                const beat = Math.floor(nextClick / subdivision);
+                const isBeat = nextClick % subdivision === 0;
+                // skip clicks we are too late for, e.g. because the browser slowed down a tab in the background, instead
+                // of playing them all at once
+                if (nextClickTime >= context.currentTime) {
+                    playClick(nextClickTime, isBeat, isBeat && beat === 0);
+                    if (isBeat) {
+                        setTimeout(() => {
+                            if (metronomeContext === context) { // it may have been stopped in the meantime
+                                showBeat(beat);
+                            }
+                        }, (nextClickTime - context.currentTime) * 1000);
+                    }
+                }
+                nextClick = (nextClick + 1) % (beatsPerBar * subdivision);
+                nextClickTime += 60 / tempo / subdivision;
+            }
+        }
+
+        // plans one click, at a time in metronomeContext's time: a short beep that fades out quickly
+        function playClick(time, isBeat, isFirstBeat) {
+            const pitch = METRONOME_PITCHES[metronomePitch];
+            const volume = isFirstBeat ? pitch.firstBeatVolume : isBeat ? pitch.volume : pitch.betweenVolume;
+            const fadeOutStart = time + pitch.fadeIn;
+            const end = fadeOutStart + (isFirstBeat ? pitch.firstBeatLength : pitch.length);
+
+            const beep = metronomeContext.createOscillator();
+            beep.frequency.value = isFirstBeat ? pitch.firstBeatFrequency : pitch.frequency;
+            const gain = metronomeContext.createGain();
+            gain.gain.setValueAtTime(0, time);
+            gain.gain.linearRampToValueAtTime(volume, fadeOutStart);
+            gain.gain.exponentialRampToValueAtTime(0.0005, end); // this kind of fade can't go all the way to 0
+            beep.connect(gain);
+            gain.connect(metronomeContext.destination);
+            beep.start(time);
+            beep.stop(end);
+        }
+
+        // lights up the dot of a beat, counting from 0, or none of them for null
+        function showBeat(beat) {
+            document.querySelectorAll('.beat-dot').forEach((dot, index) => dot.classList.toggle('on', index === beat));
+        }
+
+        // the text and color of the metronome's Play button
+        function showMetronomeButton() {
+            const button = document.getElementById('metronomeBtn');
+            button.textContent = metronomeContext ? 'Stop' : 'Play';
+            button.setAttribute('aria-label', metronomeContext ? 'Stop metronome' : 'Play metronome');
+            button.classList.toggle('running', metronomeContext !== null);
+        }
+
+        // warns that the dial may pick up the metronome, when both are on and the metronome plays its low pitch
+        function showMetronomeWarning() {
+            document.getElementById('metronomeWarning').hidden = !(metronomeContext && audioContext && metronomePitch === 'low');
+        }
+
+        // changes the tempo, keeping it within the limits, and remembers it in this browser for next time. If newTempo
+        // isn't a number, e.g. because the text box was emptied, the tempo stays the same.
+        function setTempo(newTempo) {
+            const number = Math.round(Number(newTempo));
+            if (number) {
+                tempo = Math.max(MIN_TEMPO, Math.min(MAX_TEMPO, number));
+                localStorage.setItem('violinTuner.tempo', tempo);
+            }
+            document.getElementById('tempoInput').value = tempo;
+        }
+
+        // makes a button change the tempo by a number of beats per minute when clicked, and keep changing it while it is
+        // held down
+        function addTempoHold(id, change) {
+            const button = document.getElementById(id);
+            let timer = null;
+            let wasHeld = false;
+            const stopHolding = () => {
+                clearTimeout(timer);
+                clearInterval(timer);
+            };
+            button.addEventListener('pointerdown', () => {
+                stopHolding();
+                wasHeld = false;
+                timer = setTimeout(() => {
+                    wasHeld = true;
+                    timer = setInterval(() => setTempo(tempo + change), 70);
+                }, 400);
+            });
+            for (const event of ['pointerup', 'pointerleave', 'pointercancel']) {
+                button.addEventListener(event, stopHolding);
+            }
+            // clicks also come from the keyboard. The click at the end of holding the button down doesn't count.
+            button.addEventListener('click', () => {
+                if (!wasHeld) {
+                    setTempo(tempo + change);
+                }
+                wasHeld = false;
+            });
+        }
+
+        // called by the Tap button: sets the tempo to the average of the last few taps. After 2 seconds without a tap
+        // (the slowest tempo is 30 beats per minute), the next one starts again.
+        function tapTempo() {
+            const now = performance.now();
+            if (now - tapTimes[tapTimes.length - 1] > 2100) {
+                tapTimes = [];
+            }
+            tapTimes.push(now);
+            tapTimes = tapTimes.slice(-5);
+            if (tapTimes.length > 1) {
+                const averageMs = (now - tapTimes[0]) / (tapTimes.length - 1);
+                setTempo(60000 / averageMs);
+            }
+        }
+
+        // called by the beats dropdown, and on page load: changes the number of beats in a bar, and remembers it in this
+        // browser for next time
+        function selectBeatsPerBar(beats) {
+            beatsPerBar = beats;
+            localStorage.setItem('violinTuner.beatsPerBar', beats);
+            document.getElementById('beatsSelect').value = beats;
+
+            const dots = document.getElementById('beatDots');
+            dots.replaceChildren();
+            for (let i = 0; i < beats; i++) {
+                const dot = document.createElement('span');
+                dot.className = 'beat-dot';
+                dots.appendChild(dot);
+            }
+            if (metronomeContext) {
+                startBar();
+            }
+        }
+
+        // called by the subdivision dropdown, and on page load: changes the number of clicks per beat, and remembers it
+        // in this browser for next time
+        function selectSubdivision(clicksPerBeat) {
+            subdivision = clicksPerBeat;
+            localStorage.setItem('violinTuner.subdivision', clicksPerBeat);
+            document.getElementById('subdivisionSelect').value = clicksPerBeat;
+            if (metronomeContext) {
+                startBar();
+            }
+        }
+
+        // called by the metronome pitch buttons in the settings, and on page load: 'low' or 'high'. Remembers the choice
+        // in this browser for next time.
+        function selectMetronomePitch(name) {
+            metronomePitch = name;
+            localStorage.setItem('violinTuner.metronomePitch', name);
+            document.querySelectorAll('.metronome-pitch-btn').forEach(button => {
+                button.classList.toggle('selected', button.dataset.pitch === name);
+            });
+            showMetronomeWarning();
+            connectMicrophone();
         }
 
         // ── Helpers ──────────────────────────────────────────────────────────
@@ -1197,9 +1654,13 @@
         }
 
         // called by the tabs, and on page load: 'strings' for the Tune tab, or 'notes' for Play along. Remembers the
-        // choice in this browser for next time. If the tuner is running, it keeps running.
+        // choice in this browser for next time. If the tuner is running, it keeps running, but the metronome stops when
+        // leaving its tab, as it has no Stop button in the other one.
         function selectMode(name) {
             mode = name;
+            if (name !== 'notes') {
+                stopMetronome();
+            }
             localStorage.setItem('violinTuner.mode', name);
             document.querySelectorAll('.tab-btn').forEach(button => {
                 const isSelected = button.dataset.mode === name;
@@ -1257,6 +1718,9 @@
         drawDial();
         showIntonationButtons();
         showKeyOptions();
+        addTempoHold('slowerBtn', -1);
+        addTempoHold('fasterBtn', 1);
+
         // use the settings chosen last time in this browser, or the defaults the first time. Their names all start with
         // "violinTuner.", as the other apps on www.alexdevine.com share the same localStorage.
         const savedInstrument = localStorage.getItem('violinTuner.instrument');
@@ -1266,6 +1730,13 @@
         selectIntonation(INTONATIONS[savedIntonation] ? savedIntonation : DEFAULT_INTONATION);
         const savedKey = localStorage.getItem('violinTuner.key'); // a number of fifths as text, or null the first time
         selectKey(savedKey !== null && KEY_FIFTHS.includes(Number(savedKey)) ? Number(savedKey) : DEFAULT_KEY);
+        setTempo(localStorage.getItem('violinTuner.tempo') || DEFAULT_TEMPO);
+        const savedBeats = Number(localStorage.getItem('violinTuner.beatsPerBar'));
+        selectBeatsPerBar([1, 2, 3, 4, 5, 6].includes(savedBeats) ? savedBeats : 4);
+        const savedSubdivision = Number(localStorage.getItem('violinTuner.subdivision'));
+        selectSubdivision([1, 2, 3, 4].includes(savedSubdivision) ? savedSubdivision : 1);
+        const savedPitch = localStorage.getItem('violinTuner.metronomePitch');
+        selectMetronomePitch(METRONOME_PITCHES[savedPitch] ? savedPitch : 'low');
     </script>
 </body>
 </html>
