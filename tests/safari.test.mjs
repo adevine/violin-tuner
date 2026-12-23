@@ -32,6 +32,10 @@ test('Safari\'s engine', { skip: canRun ? false : 'needs a Mac with Apple\'s com
     await t.test('the metronome plays', () => assert.ok(results.metronomeLevel > 0.01, `${results.metronomeLevel}`));
     await t.test('the high clicks are filtered out for the dial, but notes aren\'t', () =>
         assert.ok(results.filteredClick < 0.05 && results.filteredNote > 0.5, JSON.stringify(results)));
+    await t.test('silent mode is told not to mute the drone and metronome', () =>
+        assert.deepEqual(results.audioSessionTypes, ['auto', 'playback', 'playback']));
+    await t.test('the microphone is only asked for in a mode that allows it', () =>
+        assert.deepEqual(results.microphoneTypes, ['play-and-record', 'playback']));
     await t.test('both can be stopped', () => assert.deepEqual(results.contextsAfterStopping, [null, null]));
     await t.test('the settings open', () => assert.equal(results.isDialogOpen, true));
     await t.test('there are no errors in the page', () => assert.deepEqual(results.errors, []));
@@ -70,17 +74,31 @@ async function testInPage() {
     selectMode('notes');
     selectIntonation('just');
     selectKey(-1);
+    const audioSessionTypes = [navigator.audioSession.type];
     startDrone();
+    audioSessionTypes.push(navigator.audioSession.type);
     await sleep(1200);
     const dronePitch = detectPitch(readMeter().slice(-4096), droneContext.sampleRate, 100, MAX_FREQUENCY);
     stopDrone();
 
     setTempo(240);
     startMetronome();
+    audioSessionTypes.push(navigator.audioSession.type);
     await sleep(600); // once, as WebKit slows down timers in a window that isn't on the screen
     const metronomeLevel = Math.max(...readMeter());
     stopMetronome();
     const contextsAfterStopping = [droneContext, metronomeContext];
+
+    // Stand in for the microphone, which this window can't use, and refuse it
+    const microphoneTypes = [];
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
+        getUserMedia: async () => {
+            microphoneTypes.push(navigator.audioSession.type);
+            throw new DOMException('Refused', 'NotAllowedError');
+        }
+    } });
+    await startTuner();
+    microphoneTypes.push(navigator.audioSession.type); // and after it was refused
 
     // Send tones through the filter that connectMicrophone() builds, by standing in for the microphone
     const filteredLevel = async frequency => {
@@ -103,5 +121,8 @@ async function testInPage() {
 
     openSettings();
     const isDialogOpen = document.getElementById('settingsDialog').open;
-    return { errors, dronePitch, metronomeLevel, filteredClick, filteredNote, contextsAfterStopping, isDialogOpen };
+    return {
+        errors, dronePitch, metronomeLevel, audioSessionTypes, microphoneTypes, filteredClick, filteredNote,
+        contextsAfterStopping, isDialogOpen
+    };
 }

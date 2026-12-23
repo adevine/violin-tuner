@@ -1032,6 +1032,7 @@
             // the audio context is created straight away in the click handler, as some browsers (like Safari on
             // iPhones) only allow audio to start in direct response to a click
             audioContext = new AudioContext();
+            updateAudioSession(); // before asking for the microphone, or Safari refuses it
             showStartButton();
             showIdle();
             showWarnings();
@@ -1082,6 +1083,7 @@
             if (audioContext) {
                 audioContext.close();
                 audioContext = null;
+                updateAudioSession();
             }
             microphoneSource = null;
             clickFilters = [];
@@ -1172,6 +1174,7 @@
 
         // starts the metronome on the first beat of a bar. This doesn't need the microphone.
         function startMetronome() {
+            updateAudioSession();
             metronomeContext = new AudioContext();
             metronomeContext.resume();
             startBar();
@@ -1375,6 +1378,7 @@
 
         // starts playing the key note, until stopDrone(). This doesn't need the microphone.
         function startDrone() {
+            updateAudioSession();
             droneContext = new AudioContext();
             droneContext.resume();
 
@@ -1476,6 +1480,17 @@
             document.getElementById('droneSlider').value = droneSliderPosition;
             if (droneContext) {
                 droneGain.gain.setTargetAtTime(droneVolume(), droneContext.currentTime, 0.03);
+            }
+        }
+
+        // ── Sound on iPhones and iPads ───────────────────────────────────────
+
+        // tells iPhones and iPads what kind of sound the page plays, as they otherwise mute the metronome and drone in
+        // silent mode. Safari refuses the microphone in 'playback', so listening needs the other one, which isn't muted
+        // either. Called before any sound starts, and after listening stops. Only Safari's engine has this setting.
+        function updateAudioSession() {
+            if (navigator.audioSession) {
+                navigator.audioSession.type = audioContext ? 'play-and-record' : 'playback';
             }
         }
 

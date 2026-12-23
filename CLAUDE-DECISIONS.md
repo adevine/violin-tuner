@@ -54,6 +54,14 @@ Known limitations:
 - The sound is made without sound files. The pitch is completely steady, with no chorus or vibrato, so that the beats against an out of tune note are easy to hear. Only the volume moves a little.
 - Without headphones the dial can show the drone instead of the playing. This isn't filtered out, as the point of a drone is to tune to it by ear. A warning is shown while both are on.
 
+## Sound on iPhones and iPads
+
+- iPhones and iPads mute Web Audio in silent mode, unlike videos and audio files. So the page tells Safari that playing sound is what it's for, with `navigator.audioSession.type` (see `updateAudioSession()`). Before this, the metronome and drone were silent on a phone in silent mode until Listen was pressed.
+- It has to be `play-and-record` before the page asks for the microphone, as Safari refuses the microphone in `playback`.
+- It never goes back to `auto`, as silent mode would then cut off the drone's fade-out with a click.
+- Music from other apps probably pauses when the metronome or drone starts. That's fine, as someone playing along with a track doesn't also need a metronome or drone.
+- Silent mode can only be tested on a real iPhone. Close Safari completely first, as it can stay in the microphone's mode, which isn't muted.
+
 ## Keeping the screen on
 
 - The screen stays on while the dial, metronome or drone is on, using the browser's Screen Wake Lock. The browser drops it when the user leaves the page, so it's requested again when they come back.

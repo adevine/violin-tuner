@@ -35,6 +35,7 @@ If Chrome isn't found, set the `CHROME_PATH` environment variable to where it is
 | drone.test.mjs | The drone's notes in each intonation system, and its volume |
 | settings.test.mjs | The settings dialog, and what the page remembers |
 | layout.test.mjs | The ? button, and whether the page fits on every screen size |
+| audio-session.test.mjs | Telling iPhones and iPads what kind of sound the page plays, so silent mode doesn't mute it |
 | screen.test.mjs | Keeping the screen on |
 | app.test.mjs | Installing the page as an app, and using it offline |
 | safari.test.mjs | The sound in Safari's engine. Needs a Mac with Apple's command line tools, and is skipped otherwise |
@@ -45,5 +46,5 @@ The other files are shared code (helpers.mjs), a small program that opens the pa
 
 - The tests make no sound and don't use your microphone. The page gets a fake microphone, which hears the recordings and tones that the tests play, and the sound for the speakers goes to a meter instead.
 - They use their own empty browser profile, so they never touch your settings.
-- They can't check real speakers, microphones or iPhones, so try those by hand after changing anything related to them.
+- They can't check real speakers, microphones or iPhones (e.g. silent mode), so try those by hand after changing anything related to them.
 - This folder is listed in _config.yml, so it isn't published to the website.
