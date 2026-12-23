@@ -6,8 +6,12 @@
 // can't be reached. So a new version of the site reaches people as soon as it is pushed, with no version numbers to
 // update here, and the offline copy is simply whatever was last fetched.
 
-// the name of the saved copies (the "cache")
-const CACHE_NAME = 'tuner';
+// the name of the saved copies (the "cache"). Caches are shared with the other apps on www.alexdevine.com, so the name
+// must be this app's own.
+const CACHE_NAME = 'violinTuner';
+
+// what the cache was called before. It is deleted, as its old copies would otherwise still be used when offline.
+const OLD_CACHE_NAME = 'tuner';
 
 // the files saved straight away when the service worker is installed, so the tuner works offline even if it is
 // opened offline before every file has been fetched. Add any new files the page needs here.
@@ -27,9 +31,9 @@ self.addEventListener('install', event => {
     self.skipWaiting();
 });
 
-// take charge of any pages that are already open, without waiting for them to be reloaded
+// delete the old cache, and take charge of any pages that are already open, without waiting for them to be reloaded
 self.addEventListener('activate', event => {
-    event.waitUntil(self.clients.claim());
+    event.waitUntil(caches.delete(OLD_CACHE_NAME).then(() => self.clients.claim()));
 });
 
 // every request the page makes for one of the tuner's own files: fetch it fresh, save a copy, and fall back to the

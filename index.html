@@ -16,6 +16,7 @@
         :root {
             --green: #4caf50;
             --green-hover: #45a049;
+            --dark-green: #2e7d32; /* for green text on white */
             --blue: #3498db;
             --blue-hover: #2980b9;
             --red: #e74c3c;
@@ -33,20 +34,26 @@
         }
         header {
             background-color: var(--green);
-            position: relative; /* for the ? button on its right */
+            position: relative; /* for the settings button on its right */
+        }
+        .title {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 60px; /* room on both sides for the settings button, keeping the heading centered */
         }
         h1 {
             color: white;
-            padding: 20px 60px; /* room on both sides for the ? button, keeping the heading centered */
             margin: 0;
-            text-align: center;
+            font-size: clamp(1.05rem, 5vw, 2rem); /* small enough for one line on a phone */
         }
-        /* the round ? button on the right of the header, which shows or hides the instructions */
-        #helpBtn {
-            position: absolute;
-            right: 15px;
-            top: 50%;
-            transform: translateY(-50%);
+        /* the round buttons in the header: ? shows or hides the instructions, and the gear opens the settings */
+        .round-btn {
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
             width: 34px;
             height: 34px;
             padding: 0;
@@ -56,15 +63,47 @@
             font-size: 1.1em;
             font-weight: bold;
         }
-        #helpBtn:hover,
-        #helpBtn[aria-expanded="true"] {
+        .round-btn:hover,
+        .round-btn[aria-expanded="true"] {
             background-color: rgba(255, 255, 255, 0.35);
+        }
+        #settingsBtn {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        /* ── Tabs: Tune and Play along ───────────────────────────────────── */
+        .tabs {
+            display: flex;
+            justify-content: center;
+            background-color: white;
+            border-bottom: 1px solid #ddd;
+        }
+        .tab-btn {
+            flex: 1;
+            max-width: 260px;
+            min-height: 48px;
+            border-radius: 0;
+            border-bottom: 3px solid transparent;
+            background-color: white;
+            color: #666;
+            font-size: 1em;
+        }
+        .tab-btn:hover {
+            background-color: #f1f8f1;
+        }
+        .tab-btn.selected {
+            border-bottom-color: var(--green);
+            color: var(--dark-green);
+            font-weight: bold;
         }
 
         /* ── Main card holding the tuner ─────────────────────────────────── */
         .container {
             width: 80%;
-            margin: 20px auto;
+            margin: 16px auto;
             max-width: 700px;
             background-color: white;
             border-radius: 10px;
@@ -88,13 +127,11 @@
             color: white;
             transition: background-color 0.3s;
         }
-        .start-row {
-            text-align: center;
-        }
         #startBtn {
             background-color: var(--green);
             font-size: 1.1em;
             padding: 12px 24px;
+            margin-top: 8px;
         }
         #startBtn:hover {
             background-color: var(--green-hover);
@@ -105,6 +142,18 @@
         }
         #startBtn.running:hover {
             background-color: var(--red-hover);
+        }
+        /* the current instrument and intonation above the dial, which open the settings when clicked */
+        #settingsSummary {
+            display: block;
+            margin: 0 auto;
+            padding: 8px 10px;
+            background: none;
+            color: #666;
+            font-size: 0.9em;
+            text-decoration: underline;
+            text-decoration-color: #bbb;
+            text-underline-offset: 3px;
         }
         /* error messages, e.g. when microphone access is blocked */
         #message {
@@ -122,7 +171,7 @@
             display: block;
             width: 100%;
             max-width: 420px;
-            margin: 32px auto 0; /* about the same space above the dial as below it, before the buttons */
+            margin: 8px auto 0;
         }
         #dial .scale {
             fill: none;
@@ -168,13 +217,14 @@
 
         /* ── The reading below the dial: note name, cents and frequency ─── */
         #reading {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
             text-align: center;
             color: #333;
-            margin-top: 0;
         }
         /* a circle for a single letter like "G", which widens into a pill for longer names like "F♯4" */
         #noteName {
-            display: inline-block;
             box-sizing: border-box;
             min-width: 64px;
             padding: 0 14px;
@@ -183,6 +233,7 @@
             border-radius: 32px;
             font-size: 2.2em;
             font-weight: bold;
+            text-align: center;
             color: white;
             background-color: #bbb;
             transition: background-color 0.2s;
@@ -204,13 +255,58 @@
             min-height: 1.2em;
         }
 
-        /* ── Rows of buttons for choosing one option: the instrument, the mode and the intonation system ── */
+        /* ── Play along tab: a smaller dial, with the reading and the start button in one row below it, to leave room
+              for more below ── */
+        .play-along #dial {
+            max-width: 250px;
+            margin-top: 0;
+        }
+        .play-along #reading {
+            flex-direction: row;
+            gap: 10px;
+            max-width: 460px;
+            margin: 4px auto 0;
+            text-align: left;
+        }
+        .play-along #noteName {
+            min-width: 52px;
+            height: 48px;
+            line-height: 48px;
+            padding: 0 10px;
+            font-size: 1.5em;
+        }
+        .play-along #readingText {
+            flex: 1;
+        }
+        .play-along #hint {
+            margin: 0 0 2px;
+            font-size: 1em;
+        }
+        .play-along #details {
+            font-size: 0.9em;
+        }
+        .play-along #startBtn {
+            min-width: 84px;
+            margin: 0;
+            padding: 12px 14px;
+            font-size: 1em;
+        }
+        /* outlined rather than solid, as listening is optional when playing along */
+        .play-along #startBtn:not(.running) {
+            padding: 10px 12px;
+            background-color: white;
+            border: 2px solid var(--green);
+            color: var(--dark-green);
+        }
+        .play-along #startBtn:not(.running):hover {
+            background-color: #f1f8f1;
+        }
+
+        /* ── Rows of buttons for choosing one option in the settings: the instrument and the intonation system ── */
         .choice-buttons {
             display: flex;
-            justify-content: center;
             flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 15px;
+            gap: 8px;
         }
         .choice-btn {
             min-width: 80px;
@@ -228,18 +324,13 @@
             background-color: var(--blue);
             color: white;
         }
-        /* a little more space between the mode buttons and the start button below them */
-        #modeButtons {
-            margin-bottom: 20px;
-        }
-
         /* ── String buttons: Auto, then one for each string ──────────────── */
         .string-buttons {
             display: flex;
             justify-content: center;
             flex-wrap: wrap;
             gap: 6px;
-            margin-top: 10px;
+            margin-top: 16px;
             border-top: 1px solid #ddd;
             padding-top: 15px;
         }
@@ -272,21 +363,22 @@
             border-color: var(--green);
             box-shadow: 0 0 0 2px var(--green);
         }
-        /* the short explanations at the bottom of the card, e.g. how the strings are tuned */
+        /* short explanations, e.g. of the chosen intonation system */
         .help-text {
-            text-align: center;
-            color: #888;
+            margin: 8px 0 0;
+            color: #666;
             font-size: 0.85em;
-            margin-bottom: 0;
+            line-height: 1.4;
         }
 
-        /* ── Any note mode settings: the intonation system and key ──────── */
-        .note-settings {
-            margin-top: 10px;
+        /* ── Play along tab: the key ─────────────────────────────────────── */
+        .key-row {
+            margin-top: 14px;
             border-top: 1px solid #ddd;
             padding-top: 15px;
+            text-align: center;
         }
-        .key-row {
+        #openStringsHelp {
             text-align: center;
         }
         .key-row label {
@@ -302,6 +394,42 @@
             background-color: white;
         }
 
+        /* ── Settings ────────────────────────────────────────────────────── */
+        #settingsDialog {
+            box-sizing: border-box;
+            width: 460px;
+            max-width: calc(100vw - 24px);
+            padding: 0; /* the padding is on .settings, so that only clicks outside the dialog close it */
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            color: #333;
+        }
+        #settingsDialog::backdrop {
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+        .settings {
+            padding: 20px;
+        }
+        .settings h2 {
+            margin: 0;
+            font-size: 1.3em;
+        }
+        .settings h3 {
+            margin: 20px 0 8px;
+            font-size: 1em;
+        }
+        #closeSettingsBtn {
+            display: block;
+            margin: 20px 0 0 auto;
+            padding: 12px 24px;
+            background-color: var(--green);
+            font-size: 1em;
+        }
+        #closeSettingsBtn:hover {
+            background-color: var(--green-hover);
+        }
+
         /* ── Footer ──────────────────────────────────────────────────────── */
         footer {
             text-align: center;
@@ -315,43 +443,51 @@
             .container {
                 width: auto;
                 margin: 12px;
-                padding: 15px;
+                padding: 10px 15px 15px;
+            }
+            /* no room to center the heading on a phone, only to keep it clear of the settings button */
+            .title {
+                gap: 8px;
+                padding: 10px 54px 10px 8px;
             }
         }
     </style>
 </head>
 <body>
     <header>
-        <h1>String Instrument Tuner</h1>
-        <!-- shows or hides the instructions at the top of the card (see toggleInstructions()) -->
-        <button id="helpBtn" onclick="toggleInstructions()" title="How to use this tuner" aria-label="How to use this tuner" aria-expanded="false" aria-controls="instructions">?</button>
+        <div class="title">
+            <h1>String Instrument Tuner</h1>
+            <!-- shows or hides the instructions at the top of the card (see toggleInstructions()) -->
+            <button id="helpBtn" class="round-btn" onclick="toggleInstructions()" title="How to use this page" aria-label="How to use this page" aria-expanded="false" aria-controls="instructions">?</button>
+        </div>
+        <button id="settingsBtn" class="round-btn" onclick="openSettings()" title="Settings" aria-label="Settings">
+            <!-- a gear: a ring with a hole in the middle, and 8 teeth around it -->
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.2"></circle>
+                <circle cx="12" cy="12" r="7"></circle>
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path>
+            </svg>
+        </button>
     </header>
-    <div class="container">
+
+    <!-- the tabs. The one that was open last is remembered in this browser (see selectMode()) -->
+    <nav class="tabs">
+        <button class="tab-btn" data-mode="strings" onclick="selectMode('strings')">Tune</button>
+        <button class="tab-btn" data-mode="notes" onclick="selectMode('notes')">Play along</button>
+    </nav>
+
+    <!-- both tabs share this card with the dial. In the Play along tab it has the class "play-along". -->
+    <div id="card" class="container">
         <!-- instructions, hidden until the ? button in the header is clicked -->
         <p id="instructions" class="instructions" hidden>
-            Click "Start listening" and allow microphone access, then play one note at a time.<br/>
-            Choose "Open strings" to tune your instrument, or "Any note" to check the intonation of any note you play.<br/>
-            The needle shows how far the note is from its correct pitch, and turns green when it is in tune.
+            <b>Tune:</b> click "Start listening" and allow microphone access, then play one open string at a time.<br/>
+            <b>Play along:</b> click "Listen" to check the intonation of any note you play.<br/>
+            The needle shows how far the note is from its correct pitch, and turns green when it is in tune.<br/>
+            Choose your instrument, and the intonation for Play along, in the settings (the gear button).
         </p>
 
-        <!-- instrument buttons: the chosen instrument is remembered in this browser (see selectInstrument()) -->
-        <div class="choice-buttons">
-            <button class="choice-btn instrument-btn" data-instrument="violin" onclick="selectInstrument('violin')">Violin</button>
-            <button class="choice-btn instrument-btn" data-instrument="viola" onclick="selectInstrument('viola')">Viola</button>
-            <button class="choice-btn instrument-btn" data-instrument="cello" onclick="selectInstrument('cello')">Cello</button>
-        </div>
-
-        <!-- mode buttons: tune the open strings, or check any note. Also remembered in this browser (see selectMode()) -->
-        <div id="modeButtons" class="choice-buttons">
-            <button class="choice-btn mode-btn" data-mode="strings" onclick="selectMode('strings')">Open strings</button>
-            <button class="choice-btn mode-btn" data-mode="notes" onclick="selectMode('notes')">Any note</button>
-        </div>
-
-        <div class="start-row">
-            <!-- note the text and color of this button are changed in startTuner() and stopTuner() -->
-            <button id="startBtn" onclick="toggleTuner()">Start listening</button>
-        </div>
-        <p id="message" role="alert"></p>
+        <!-- the current settings, filled in by showSettingsSummary() -->
+        <button id="settingsSummary" onclick="openSettings()" title="Change the settings"></button>
 
         <!-- the dial: the scale, tick marks and labels are drawn by drawDial(), the needle is turned by showNeedle() -->
         <svg id="dial" viewBox="0 0 300 161" aria-hidden="true">
@@ -362,39 +498,65 @@
             </g>
         </svg>
 
-        <div id="reading" aria-live="polite">
-            <div id="noteName">-</div>
-            <div id="hint"></div>
-            <div id="details"></div>
+        <div id="reading">
+            <div id="noteName" aria-live="polite">-</div>
+            <div id="readingText" aria-live="polite">
+                <div id="hint"></div>
+                <div id="details"></div>
+            </div>
+            <!-- note the text and color of this button are changed in showStartButton() -->
+            <button id="startBtn" onclick="toggleTuner()">Start listening</button>
         </div>
+        <p id="message" role="alert"></p>
 
-        <!-- settings for Open strings mode, hidden in Any note mode -->
-        <div id="stringsSettings">
+        <!-- only in the Tune tab -->
+        <div id="tuneSection">
             <!-- string buttons: Auto picks whichever string is closest to the note being played, or click a string to
                  tune only that string. A button for each of the instrument's strings is added by showStringButtons(). -->
             <div id="stringButtons" class="string-buttons">
                 <button class="string-btn selected" data-string="auto" onclick="selectString('auto')">Auto<small>&nbsp;</small></button>
                 <!-- string buttons will be added dynamically here -->
             </div>
-            <p class="help-text">Strings are tuned in pure fifths from A = 440 Hz (the cello's A string is an octave lower, at 220 Hz).</p>
         </div>
 
-        <!-- settings for Any note mode, hidden in Open strings mode -->
-        <div id="notesSettings" class="note-settings">
-            <!-- intonation system buttons, added by showIntonationButtons() -->
-            <div id="intonationButtons" class="choice-buttons"></div>
+        <!-- only in the Play along tab -->
+        <div id="playAlongSection">
             <!-- key dropdown, only shown for intonation systems that use a key (see selectIntonation()). The options
                  are added by showKeyOptions(). -->
             <div id="keyRow" class="key-row">
                 <label for="keySelect">Key (major or minor):</label>
                 <select id="keySelect" onchange="selectKey(Number(this.value))"></select>
             </div>
-            <!-- explains the chosen intonation system, filled in by selectIntonation() -->
-            <p id="intonationHelp" class="help-text"></p>
             <!-- says which open strings are out of tune in the chosen key, filled in by showOpenStringsHelp() -->
             <p id="openStringsHelp" class="help-text"></p>
         </div>
     </div>
+
+    <!-- the settings, opened by the gear button. Clicking outside the dialog closes it too. Every choice takes effect
+         straight away, and is remembered in this browser. -->
+    <dialog id="settingsDialog" aria-labelledby="settingsHeading" onclick="if (event.target === this) this.close()">
+        <div class="settings">
+            <h2 id="settingsHeading">Settings</h2>
+
+            <h3>Instrument</h3>
+            <div class="choice-buttons">
+                <button class="choice-btn instrument-btn" data-instrument="violin" onclick="selectInstrument('violin')">Violin</button>
+                <button class="choice-btn instrument-btn" data-instrument="viola" onclick="selectInstrument('viola')">Viola</button>
+                <button class="choice-btn instrument-btn" data-instrument="cello" onclick="selectInstrument('cello')">Cello</button>
+            </div>
+
+            <h3>Intonation in the Tune tab</h3>
+            <p class="help-text">Strings are always tuned in pure fifths from A = 440 Hz (the cello's A string is an octave lower, at 220 Hz).</p>
+
+            <h3>Intonation in the Play along tab</h3>
+            <!-- intonation system buttons, added by showIntonationButtons() -->
+            <div id="intonationButtons" class="choice-buttons"></div>
+            <!-- explains the chosen intonation system, filled in by selectIntonation() -->
+            <p id="intonationHelp" class="help-text"></p>
+
+            <button id="closeSettingsBtn" onclick="document.getElementById('settingsDialog').close()">Done</button>
+        </div>
+    </dialog>
 
     <footer>
         Your microphone audio is analyzed in your browser only. It is never recorded or sent anywhere.
@@ -418,6 +580,7 @@
         // lowest string, even when badly out of tune, and keeps the pitch detection quicker on higher instruments.
         const INSTRUMENTS = {
             violin: {
+                label: 'Violin',
                 minFrequency: 100,
                 strings: [
                     { name: 'G', frequency: REFERENCE_A * 4 / 9 },
@@ -427,6 +590,7 @@
                 ]
             },
             viola: {
+                label: 'Viola',
                 minFrequency: 80,
                 strings: [
                     { name: 'C', frequency: REFERENCE_A * 8 / 27 },
@@ -436,6 +600,7 @@
                 ]
             },
             cello: {
+                label: 'Cello',
                 minFrequency: 50,
                 strings: [
                     { name: 'C', frequency: REFERENCE_A * 4 / 27 },
@@ -466,7 +631,7 @@
             '6': 45 / 32   // raised 4th, e.g. G♯ in D
         };
 
-        // the intonation systems for Any note mode. Each note is identified by how many pure fifths it is above A
+        // the intonation systems for the Play along tab. Each note is identified by how many pure fifths it is above A
         // (or below A, if negative): see noteNameByFifths(). centsAboveA(fifths, keyNote) gives a note's pitch in
         // cents above A, which may be more than an octave: the octave is worked out separately. keyNote is the key
         // note, also as a number of fifths above A. usesKey is true when the notes depend on the key chosen in the
@@ -495,7 +660,7 @@
             }
         };
 
-        // the intonation system used in Any note mode until the user picks another one
+        // the intonation system used in the Play along tab until the user picks another one
         const DEFAULT_INTONATION = 'equal';
 
         // the key notes in the key dropdown, in order from C, as numbers of fifths above A (see noteNameByFifths()):
@@ -534,7 +699,7 @@
         const ANALYZE_INTERVAL_MS = 40;
         // how many recent pitch readings to smooth over (using their median), so the needle doesn't jitter
         const SMOOTHING_READINGS = 5;
-        // in Any note mode, the note shown only changes once another note is this many cents closer to the pitch
+        // in the Play along tab, the note shown only changes once another note is this many cents closer to the pitch
         // being played, so it doesn't flicker between two notes when the pitch is near halfway between them
         const NOTE_SWITCH_MARGIN_CENTS = 20;
         // after this long without hearing a note, in milliseconds, the dial goes back to its resting state
@@ -551,10 +716,10 @@
         let lastHeardTime = 0;       // when a note was last heard, from performance.now()
         let instrument = 'violin';   // the instrument being tuned, one of the keys of INSTRUMENTS
         let selectedString = 'auto'; // 'auto', or the name of the string to tune (e.g. 'G')
-        let mode = 'strings';        // 'strings' to tune the open strings, or 'notes' for Any note mode
-        let intonation = DEFAULT_INTONATION; // the intonation system for Any note mode, one of the keys of INTONATIONS
+        let mode = 'strings';        // the open tab: 'strings' for Tune, or 'notes' for Play along
+        let intonation = DEFAULT_INTONATION; // the intonation system for the Play along tab, one of the keys of INTONATIONS
         let key = DEFAULT_KEY;       // the key note for intonation systems that use a key, as a number of fifths above A
-        let currentNote = null;      // in Any note mode, the note being shown: { fifths, cents } (see nearestNote())
+        let currentNote = null;      // in the Play along tab, the note being shown: { fifths, cents } (see nearestNote())
 
         // ── Starting and stopping the tuner ──────────────────────────────────
 
@@ -576,9 +741,8 @@
             // the audio context is created straight away in the click handler, as some browsers (like Safari on
             // iPhones) only allow audio to start in direct response to a click
             audioContext = new AudioContext();
-            const startBtn = document.getElementById('startBtn');
-            startBtn.textContent = 'Stop listening';
-            startBtn.classList.add('running');
+            showStartButton();
+            showIdle();
 
             try {
                 // echo cancellation, noise suppression and automatic volume are all turned off, as they are designed
@@ -626,9 +790,7 @@
                 audioContext = null;
             }
             analyser = null;
-            const startBtn = document.getElementById('startBtn');
-            startBtn.textContent = 'Start listening';
-            startBtn.classList.remove('running');
+            showStartButton();
             showIdle();
         }
 
@@ -716,12 +878,12 @@
             return Math.floor(semitonesAboveC0 / 12);
         }
 
-        // the key note Any note mode uses, as a number of fifths above A: the chosen key, or D for equal temperament
+        // the key note the Play along tab uses, as a number of fifths above A: the chosen key, or D for equal temperament
         function currentKeyNote() {
             return INTONATIONS[intonation].usesKey ? key : EQUAL_TEMPERAMENT_SPELLING_KEY;
         }
 
-        // The 12 notes Any note mode compares against, as numbers of fifths above A: the notes from 5 fifths below
+        // The 12 notes the Play along tab compares against, as numbers of fifths above A: the notes from 5 fifths below
         // the key note to 6 fifths above it. This covers the major scale, the natural, harmonic and melodic minor
         // scales, the raised 4th and the lowered 2nd, so major and minor keys on the same key note share the same
         // notes. E.g. D gives E♭ B♭ F C G D A E B F♯ C♯ G♯, and E gives F C G D A E B F♯ C♯ G♯ D♯ A♯.
@@ -734,7 +896,7 @@
             return notes;
         }
 
-        // In Any note mode, the in tune note nearest to frequency, in the chosen intonation system, as
+        // In the Play along tab, the in tune note nearest to frequency, in the chosen intonation system, as
         // { name, frequency }. The note being shown (currentNote) is kept unless another note is clearly closer.
         function nearestNote(frequency) {
             const centsAboveA4 = 1200 * Math.log2(frequency / REFERENCE_A);
@@ -962,6 +1124,28 @@
             });
         }
 
+        // the start button's text and color, which depend on the tab and on whether the tuner is running
+        function showStartButton() {
+            const startBtn = document.getElementById('startBtn');
+            if (mode === 'notes') {
+                startBtn.textContent = audioContext ? 'Stop' : 'Listen';
+            } else {
+                startBtn.textContent = audioContext ? 'Stop listening' : 'Start listening';
+            }
+            startBtn.classList.toggle('running', audioContext !== null);
+        }
+
+        // the line above the dial with the instrument and the intonation used in the open tab, e.g. "Violin · Just"
+        function showSettingsSummary() {
+            const intonationLabel = mode === 'notes' ? INTONATIONS[intonation].label : 'Pure fifths';
+            document.getElementById('settingsSummary').textContent = INSTRUMENTS[instrument].label + ' · ' + intonationLabel;
+        }
+
+        // called by the gear button, and the line above the dial
+        function openSettings() {
+            document.getElementById('settingsDialog').showModal();
+        }
+
         // the resting state, when no note is being heard
         function showIdle() {
             showNeedle(0);
@@ -974,11 +1158,15 @@
             noteName.classList.remove('in-tune', 'out-of-tune');
 
             let hint = '';
-            if (audioContext) {
-                hint = mode === 'notes' ? 'Listening... play a note' : 'Listening... play an open string';
+            let details = '';
+            if (mode === 'notes') {
+                hint = audioContext ? 'Listening...' : 'Dial is off';
+                details = audioContext ? 'Play a note' : 'Listen to check your notes';
+            } else if (audioContext) {
+                hint = 'Listening... play an open string';
             }
             document.getElementById('hint').textContent = hint;
-            document.getElementById('details').textContent = '';
+            document.getElementById('details').textContent = details;
             document.querySelectorAll('.string-btn').forEach(button => button.classList.remove('heard'));
         }
 
@@ -995,7 +1183,7 @@
         // remembers the choice in this browser for next time
         function selectInstrument(name) {
             instrument = name;
-            localStorage.setItem('instrument', name);
+            localStorage.setItem('violinTuner.instrument', name);
             document.querySelectorAll('.instrument-btn').forEach(button => {
                 button.classList.toggle('selected', button.dataset.instrument === name);
             });
@@ -1004,33 +1192,40 @@
             showStringButtons();
             selectString('auto');
             showOpenStringsHelp();
+            showSettingsSummary();
             resetReadings();
         }
 
-        // called by the mode buttons, and on page load: 'strings' to tune the open strings, or 'notes' for Any note
-        // mode. Shows that mode's settings, and remembers the choice in this browser for next time.
+        // called by the tabs, and on page load: 'strings' for the Tune tab, or 'notes' for Play along. Remembers the
+        // choice in this browser for next time. If the tuner is running, it keeps running.
         function selectMode(name) {
             mode = name;
-            localStorage.setItem('mode', name);
-            document.querySelectorAll('.mode-btn').forEach(button => {
-                button.classList.toggle('selected', button.dataset.mode === name);
+            localStorage.setItem('violinTuner.mode', name);
+            document.querySelectorAll('.tab-btn').forEach(button => {
+                const isSelected = button.dataset.mode === name;
+                button.classList.toggle('selected', isSelected);
+                button.setAttribute('aria-current', isSelected ? 'page' : 'false');
             });
-            document.getElementById('stringsSettings').hidden = name !== 'strings';
-            document.getElementById('notesSettings').hidden = name !== 'notes';
+            document.getElementById('card').classList.toggle('play-along', name === 'notes');
+            document.getElementById('tuneSection').hidden = name !== 'strings';
+            document.getElementById('playAlongSection').hidden = name !== 'notes';
+            showStartButton();
+            showSettingsSummary();
             resetReadings();
         }
 
-        // called by the intonation system buttons, and on page load: switches the intonation system for Any note
-        // mode, and remembers the choice in this browser for next time
+        // called by the intonation system buttons, and on page load: switches the intonation system for the Play
+        // along tab, and remembers the choice in this browser for next time
         function selectIntonation(name) {
             intonation = name;
-            localStorage.setItem('intonation', name);
+            localStorage.setItem('violinTuner.intonation', name);
             document.querySelectorAll('.intonation-btn').forEach(button => {
                 button.classList.toggle('selected', button.dataset.intonation === name);
             });
             document.getElementById('intonationHelp').textContent = INTONATIONS[name].help;
             document.getElementById('keyRow').hidden = !INTONATIONS[name].usesKey;
             showOpenStringsHelp();
+            showSettingsSummary();
             resetReadings();
         }
 
@@ -1038,7 +1233,7 @@
         // intonation systems that use a key, and remembers the choice in this browser for next time
         function selectKey(fifths) {
             key = fifths;
-            localStorage.setItem('key', fifths);
+            localStorage.setItem('violinTuner.key', fifths);
             document.getElementById('keySelect').value = fifths;
             showOpenStringsHelp();
             resetReadings();
@@ -1062,13 +1257,14 @@
         drawDial();
         showIntonationButtons();
         showKeyOptions();
-        // use the settings chosen last time in this browser, or the defaults the first time
-        const savedInstrument = localStorage.getItem('instrument');
+        // use the settings chosen last time in this browser, or the defaults the first time. Their names all start with
+        // "violinTuner.", as the other apps on www.alexdevine.com share the same localStorage.
+        const savedInstrument = localStorage.getItem('violinTuner.instrument');
         selectInstrument(INSTRUMENTS[savedInstrument] ? savedInstrument : 'violin');
-        selectMode(localStorage.getItem('mode') === 'notes' ? 'notes' : 'strings');
-        const savedIntonation = localStorage.getItem('intonation');
+        selectMode(localStorage.getItem('violinTuner.mode') === 'notes' ? 'notes' : 'strings');
+        const savedIntonation = localStorage.getItem('violinTuner.intonation');
         selectIntonation(INTONATIONS[savedIntonation] ? savedIntonation : DEFAULT_INTONATION);
-        const savedKey = localStorage.getItem('key'); // a number of fifths as text, or null the first time
+        const savedKey = localStorage.getItem('violinTuner.key'); // a number of fifths as text, or null the first time
         selectKey(savedKey !== null && KEY_FIFTHS.includes(Number(savedKey)) ? Number(savedKey) : DEFAULT_KEY);
     </script>
 </body>

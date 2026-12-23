@@ -2,7 +2,7 @@
 
 Violin Tuner is a static website, hosted on Github Pages, which provides a simple tuner app and metronome functionality for violinists. The tuner works for violin, viola and cello, and the page can be installed as an app that works offline. The metronome has not been built yet.
 
-**Read the relevant section of [CLAUDE-DECISIONS.md](CLAUDE-DECISIONS.md) before changing how any of these work:** pitch detection, Open strings mode, Any note mode and its intonation systems, the installable app, or the look of the page. It explains how they work and why, including things that are easy to break without noticing.
+**Read the relevant section of [CLAUDE-DECISIONS.md](CLAUDE-DECISIONS.md) before changing how any of these work:** pitch detection, the Tune tab, the Play along tab and its intonation systems, the installable app, or the look of the page. It explains how they work and why, including things that are easy to break without noticing.
 
 ## Structure of the project and architectural principles
 
@@ -21,23 +21,22 @@ Violin Tuner is a static website, hosted on Github Pages, which provides a simpl
 - Styling is consistent with the Practice Roulette project.
 - Files that shouldn't be on the website (such as these notes) are listed in `_config.yml`.
 - **Any new file the page needs must be added to `FILES` in service-worker.js**, or it won't work offline.
-- Browser storage is shared with the sister apps. localStorage, IndexedDB and the Cache API belong to the whole origin (https://www.alexdevine.com), not to a path, so /practice-roulette/ and /call-and-response/ see the same data. Therefore:
-    - Prefix all NEW storage names with `violinTuner`, e.g. a localStorage key `violinTuner.someKey`. The older ones (the localStorage keys `instrument`, `mode`, `intonation` and `key`, and the cache `tuner`) have no prefix, and stay as they are.
+- **Every browser storage name must start with `violinTuner`**: `violinTuner.someKey` for localStorage and sessionStorage keys (e.g. `violinTuner.mode`), and `violinTuner` for caches and IndexedDB databases. Never use a generic name such as `mode` or `key`. Storage belongs to the whole origin (https://www.alexdevine.com), not to a path, so /practice-roulette/, /call-and-response/ and any other app there read and write the same data, and equal names would overwrite each other. Also:
     - Never clear storage wholesale (e.g. `localStorage.clear()`), as that would delete the other apps' data too.
 
 ## Status
 
 Keep this section short: only what is in progress, and ideas for later. The plan for a larger feature gets its own file while it's being built (`CLAUDE-PLAN-<feature>.md`, also listed in `_config.yml`). When it's finished, move the decisions worth keeping to CLAUDE-DECISIONS.md, without the steps and commits, and delete the plan.
 
-Next:
+In progress:
 
-- The metronome (not started).
+- The Play along tab, with a metronome and a drone. See [CLAUDE-PLAN-PLAY-ALONG.md](CLAUDE-PLAN-PLAY-ALONG.md).
 
 Ideas for later:
 
 - A setting for the reference pitch (e.g. 442 Hz).
-- Playing a reference tone, or a drone on the key note to go with Just intonation.
-- An equal temperament option for Open strings mode, for matching a piano.
-- Ignoring readings nowhere near an open string in Open strings mode, which would avoid the flat G shown when the A is played after the D (see the known limitations of pitch detection).
+- Playing a reference tone in the Tune tab.
+- An equal temperament option for the Tune tab, for matching a piano.
+- Ignoring readings nowhere near an open string in the Tune tab, which would avoid the flat G shown when the A is played after the D (see the known limitations of pitch detection).
 - Checking double stops, which would need hearing two notes at once.
 - A Just option where notes named like an open string always use the open string's pitch.

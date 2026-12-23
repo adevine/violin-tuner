@@ -18,11 +18,12 @@ Known limitations:
 - The A played straight after a loudly ringing D reads as a flat G for about 0.85 seconds.
 - High notes: readings are within 1 cent up to E6 and about 2 cents at A6, but get worse above that, and can be an octave wrong around A7. `MAX_FREQUENCY` is 2100 Hz (about C7). Not fixed, as players reaching those notes are unlikely to use this tuner. If it's needed later, measure across several repeats of the note and divide.
 
-## Open strings mode
+## Tune tab
 
-- The strings are always tuned in pure fifths from A = 440 Hz, whatever intonation system is chosen for Any note mode.
+- The strings are always tuned in pure fifths from A = 440 Hz, whatever intonation system is chosen for the Play along tab. This can be confusing, so the line above the dial says "Pure fifths" in this tab, and the settings explain it.
+- In the code, the tabs are called `strings` (Tune) and `notes` (Play along), see `selectMode()`.
 
-## Any note mode
+## Play along tab and its intonation systems
 
 - Equal temperament is the default, set by `DEFAULT_INTONATION`. Strings tuned in pure fifths read slightly off in it (G -3.9, D -2.0, E +2.0 cents, and the viola's and cello's C -5.9 cents, which shows as out of tune). This is correct.
 - Notes are identified by their number of fifths above A, not by semitones, as in Pythagorean D♯ and E♭ are different pitches (23.5 cents apart).
@@ -35,11 +36,17 @@ Known limitations:
 ## Installable app (PWA)
 
 - The service worker is network first, so new pushes reach people straight away, with no version numbers to update. Saved copies are only used offline.
+- The cache was renamed from `tuner` to `violinTuner`, and the service worker deletes the old one. That can be removed once everyone has likely opened the page again.
 - images/icon.svg is the source of the icon. The PNGs (512, 192 and, for iPhones and iPads, 180 pixels) are rendered from it with macOS Quick Look (`qlmanage -t -s <size>`). Re-render them if it changes. Keep the drawing within the central safe circle, as some systems crop icons to a circle.
 - iPhones and iPads don't offer to install the app. Users have to choose Share, then "Add to Home Screen".
 
 ## Look of the page
 
+- The tabs are split by what the user is doing, not by feature, as the dial, the metronome and the drone are all used together when practicing. One tab per feature would mean switching back and forth.
+- The instrument and the intonation system are rarely changed, so they are in the settings (the gear button). The line above the dial shows the current ones, and opens the settings too.
+- Solid buttons start and stop things, and outlined buttons change things. In the Play along tab, Listen is outlined too, as the dial is optional there.
+- The Play along tab has a smaller dial, to leave room for the metronome and drone on a phone screen.
+- The `?` button is next to the heading, as in Practice Roulette, and the gear is on the right, where people expect settings.
 - The heading is "String Instrument Tuner", as it also tunes violas and cellos, but the tab title stays "Violin Tuner" to match the URL.
 - The dial should fit on a phone screen without scrolling, so the instructions are behind the `?` button in the header.
 - Each row of buttons should fit on one line on an iPhone 16 (393 pixels wide). The buttons are narrow enough for that everywhere, so there are no phone-only rules. This is also why the button says "Equal temp.".
