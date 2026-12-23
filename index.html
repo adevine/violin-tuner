@@ -143,10 +143,24 @@
         #startBtn.running:hover {
             background-color: var(--red-hover);
         }
-        /* the current instrument and intonation above the dial, which open the settings when clicked */
+        /* the row above the dial: the current settings and, in the Play along tab, the key */
+        .above-dial {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+        #keyChoice {
+            white-space: nowrap;
+            color: #333;
+            font-weight: bold;
+        }
+        #keyChoice select {
+            margin-left: 4px;
+            font-weight: bold;
+        }
+        /* the current instrument and intonation, which open the settings when clicked */
         #settingsSummary {
-            display: block;
-            margin: 0 auto;
             padding: 8px 10px;
             background: none;
             color: #666;
@@ -371,21 +385,15 @@
             line-height: 1.4;
         }
 
-        /* ── Play along tab: the key ─────────────────────────────────────── */
-        .key-row {
-            margin-top: 14px;
-            border-top: 1px solid #ddd;
-            padding-top: 15px;
-            text-align: center;
-        }
+        /* ── Play along tab: which open strings are out of tune in the key ── */
         #openStringsHelp {
             text-align: center;
         }
-        .key-row label {
-            font-weight: bold;
-            color: #333;
-            margin-right: 6px;
+        #openStringsHelp:empty {
+            display: none;
         }
+
+        /* ── Dropdowns: the key, and the metronome's beats and subdivision ── */
         select {
             padding: 8px;
             border: 1px solid #ccc;
@@ -395,7 +403,7 @@
             background-color: white;
         }
 
-        /* ── Play along tab: the metronome ───────────────────────────────── */
+        /* ── Play along tab: the metronome and the drone ─────────────────── */
         .tool {
             margin-top: 14px;
             border-top: 1px solid #ddd;
@@ -499,6 +507,20 @@
         }
         .beat-dot.on:first-child {
             background-color: var(--green);
+        }
+        .volume-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 4px;
+        }
+        .volume-row input {
+            flex: 1;
+            min-width: 0;
+            height: 40px;
+            margin: 0;
+            accent-color: var(--blue-hover); /* with the lighter blue, Chrome makes the rest of the slider black */
+            cursor: pointer;
         }
         /* a warning that the dial may show something else than the user's playing */
         .warning-text {
@@ -607,13 +629,21 @@
         <!-- instructions, hidden until the ? button in the header is clicked -->
         <p id="instructions" class="instructions" hidden>
             <b>Tune:</b> click "Start listening" and allow microphone access, then play one open string at a time.<br/>
-            <b>Play along:</b> play with the metronome, and click "Listen" to check the intonation of any note you play.<br/>
+            <b>Play along:</b> play with the metronome or a drone, and click "Listen" to check the intonation of any note you play. Choose the key you play in above the dial.<br/>
             The needle shows how far the note is from its correct pitch, and turns green when it is in tune.<br/>
             Choose your instrument, and the intonation for Play along, in the settings (the gear button).
         </p>
 
-        <!-- the current settings, filled in by showSettingsSummary() -->
-        <button id="settingsSummary" onclick="openSettings()" title="Change the settings"></button>
+        <div class="above-dial">
+            <!-- the current settings, filled in by showSettingsSummary() -->
+            <button id="settingsSummary" onclick="openSettings()" title="Change the settings"></button>
+            <!-- key dropdown, only in the Play along tab. It is up here because it matters for the dial as well as the
+                 drone. The options are added by showKeyOptions(). -->
+            <span id="keyChoice">
+                <label for="keySelect">Key</label>
+                <select id="keySelect" onchange="selectKey(Number(this.value))" title="The key you play in, major or minor"></select>
+            </span>
+        </div>
 
         <!-- the dial: the scale, tick marks and labels are drawn by drawDial(), the needle is turned by showNeedle() -->
         <svg id="dial" viewBox="0 0 300 161" aria-hidden="true">
@@ -647,12 +677,6 @@
 
         <!-- only in the Play along tab -->
         <div id="playAlongSection">
-            <!-- key dropdown, only shown for intonation systems that use a key (see selectIntonation()). The options
-                 are added by showKeyOptions(). -->
-            <div id="keyRow" class="key-row">
-                <label for="keySelect">Key (major or minor):</label>
-                <select id="keySelect" onchange="selectKey(Number(this.value))"></select>
-            </div>
             <!-- says which open strings are out of tune in the chosen key, filled in by showOpenStringsHelp() -->
             <p id="openStringsHelp" class="help-text"></p>
 
@@ -660,7 +684,7 @@
             <section class="tool">
                 <div class="tool-heading">
                     <h2>Metronome</h2>
-                    <!-- note the text and color of this button are changed in showMetronomeButton() -->
+                    <!-- note the text and color of this button are changed in showPlayButton() -->
                     <button id="metronomeBtn" class="play-btn" onclick="toggleMetronome()" aria-label="Play metronome">Play</button>
                 </div>
                 <div class="tempo-row">
@@ -691,8 +715,24 @@
                         <option value="4">Sixteenths</option>
                     </select>
                 </div>
-                <!-- only shown when the dial can hear the metronome (see showMetronomeWarning()) -->
+                <!-- only shown when the dial can hear the metronome (see showWarnings()) -->
                 <p id="metronomeWarning" class="warning-text" hidden>The dial may pick up the metronome. Use headphones, or choose the high pitch in the <button class="link-btn" onclick="openSettings()">settings</button>.</p>
+            </section>
+
+            <!-- the drone, which plays the key note. Its volume is remembered in this browser. -->
+            <section class="tool">
+                <div class="tool-heading">
+                    <!-- the note is added by showDroneNote(), e.g. "Drone on D4" -->
+                    <h2 id="droneHeading">Drone</h2>
+                    <!-- note the text and color of this button are changed in showPlayButton() -->
+                    <button id="droneBtn" class="play-btn" onclick="toggleDrone()" aria-label="Play drone">Play</button>
+                </div>
+                <div class="volume-row">
+                    <label for="droneSlider">Volume</label>
+                    <input id="droneSlider" type="range" min="5" max="100" oninput="setDroneVolume(this.value)">
+                </div>
+                <!-- only shown when the dial can hear the drone (see showWarnings()) -->
+                <p id="droneWarning" class="warning-text" hidden>Without headphones, the dial may show the drone instead of your playing.</p>
             </section>
         </div>
     </div>
@@ -750,10 +790,15 @@
         //
         // minFrequency is the lowest frequency the pitch detection looks for, in Hz. It comfortably covers the
         // lowest string, even when badly out of tune, and keeps the pitch detection quicker on higher instruments.
+        //
+        // lowestDrone is the lowest frequency the drone may play, in Hz. Its 12 notes are in the octave above that, just
+        // below G3 for the violin, and C3 for the others. The cello's could be an octave lower, but phone speakers can
+        // barely play that.
         const INSTRUMENTS = {
             violin: {
                 label: 'Violin',
                 minFrequency: 100,
+                lowestDrone: 194,
                 strings: [
                     { name: 'G', frequency: REFERENCE_A * 4 / 9 },
                     { name: 'D', frequency: REFERENCE_A * 2 / 3 },
@@ -764,6 +809,7 @@
             viola: {
                 label: 'Viola',
                 minFrequency: 80,
+                lowestDrone: 129,
                 strings: [
                     { name: 'C', frequency: REFERENCE_A * 8 / 27 },
                     { name: 'G', frequency: REFERENCE_A * 4 / 9 },
@@ -774,6 +820,7 @@
             cello: {
                 label: 'Cello',
                 minFrequency: 50,
+                lowestDrone: 129,
                 strings: [
                     { name: 'C', frequency: REFERENCE_A * 4 / 27 },
                     { name: 'G', frequency: REFERENCE_A * 2 / 9 },
@@ -806,12 +853,12 @@
         // the intonation systems for the Play along tab. Each note is identified by how many pure fifths it is above A
         // (or below A, if negative): see noteNameByFifths(). centsAboveA(fifths, keyNote) gives a note's pitch in
         // cents above A, which may be more than an octave: the octave is worked out separately. keyNote is the key
-        // note, also as a number of fifths above A. usesKey is true when the notes depend on the key chosen in the
-        // key dropdown.
+        // note, also as a number of fifths above A. usesKey is true when the key decides the pitches of the notes,
+        // and not only their names.
         const INTONATIONS = {
             equal: {
                 label: 'Equal temp.',
-                help: 'Equal temperament, as on a piano, from A = 440 Hz. Open strings tuned in pure fifths read a few cents off (up to 6 cents on a C string).',
+                help: 'Equal temperament, as on a piano, from A = 440 Hz. Open strings tuned in pure fifths read a few cents off (up to 6 cents on a C string). The key doesn\'t change the pitches, only the note names, e.g. G♯ in D but A♭ in E♭.',
                 usesKey: false,
                 // every fifth is exactly 700 cents, so every semitone is exactly 100 cents
                 centsAboveA: fifths => fifths * 700
@@ -841,10 +888,6 @@
 
         // the key used until the user picks another one: D (1 fifth below A)
         const DEFAULT_KEY = -1;
-
-        // equal temperament doesn't use the key dropdown, but still needs to know whether to call a note e.g. G♯ or
-        // A♭: it spells notes as in D, which suits the common string keys (E♭ B♭ F C G D A E B F♯ C♯ G♯)
-        const EQUAL_TEMPERAMENT_SPELLING_KEY = -1;
 
         // a note within this many cents (hundredths of a semitone) of its target counts as in tune, and turns green
         const IN_TUNE_CENTS = 5;
@@ -910,6 +953,25 @@
         const CLICK_FILTER_FREQUENCY = 2600;
         const CLICK_FILTER_VOLUME = 1.5;
 
+        // the sound of the drone: a warm, steady tone. DRONE_HARMONICS is how many harmonics it has, and droneHarmonic(n)
+        // is the volume of the nth one (n times the drone's frequency). They are all exact multiples, and the pitch never
+        // wavers, so that the beats against a note that is out of tune are easy to hear. Then the sound around
+        // DRONE_BODY_FREQUENCY is made louder, a little like the body of an instrument does, and the sound above
+        // DRONE_BRIGHTNESS softer (both in Hz). The volume rises and falls very slowly, by the fraction DRONE_SWELL and
+        // DRONE_SWELL_FREQUENCY times per second, to make it less mechanical.
+        const DRONE_HARMONICS = 12;
+        const droneHarmonic = n => 1 / Math.pow(n, 1.4);
+        const DRONE_BODY_FREQUENCY = 300;
+        const DRONE_BODY_DECIBELS = 3;
+        const DRONE_BRIGHTNESS = 1600;
+        const DRONE_SWELL = 0.06;
+        const DRONE_SWELL_FREQUENCY = 0.17;
+        // the drone's volume (from 0 to 1) with the slider all the way up, and where the slider is until the user moves
+        // it. The slider goes from 5, so that the drone can always be heard a little, to 100.
+        const DRONE_MAX_VOLUME = 0.325;
+        const MIN_DRONE_SLIDER = 5;
+        const DEFAULT_DRONE_SLIDER = 60;
+
         // clicks are planned this long ahead, in seconds, and we check this often for new ones to plan, in milliseconds.
         // The browser plays planned sounds at exactly the right time, while timers can be a little late.
         const PLAN_AHEAD = 0.12;
@@ -930,7 +992,7 @@
         let selectedString = 'auto'; // 'auto', or the name of the string to tune (e.g. 'G')
         let mode = 'strings';        // the open tab: 'strings' for Tune, or 'notes' for Play along
         let intonation = DEFAULT_INTONATION; // the intonation system for the Play along tab, one of the keys of INTONATIONS
-        let key = DEFAULT_KEY;       // the key note for intonation systems that use a key, as a number of fifths above A
+        let key = DEFAULT_KEY;       // the key note, as a number of fifths above A
         let currentNote = null;      // in the Play along tab, the note being shown: { fifths, cents } (see nearestNote())
 
         let metronomeContext = null; // the metronome's own Web Audio context, while it is playing
@@ -942,6 +1004,11 @@
         let subdivision = 1;         // the number of clicks per beat: 1 for quarters, up to 4 for sixteenths
         let metronomePitch = 'low';  // one of the keys of METRONOME_PITCHES
         let tapTimes = [];           // when the Tap button was last clicked, from performance.now()
+
+        let droneContext = null;     // the drone's own Web Audio context, while it is playing
+        let droneTone = null;        // the oscillator that makes its sound
+        let droneGain = null;        // its volume
+        let droneSliderPosition = DEFAULT_DRONE_SLIDER; // the volume chosen with the slider
 
         // ── Starting and stopping the tuner ──────────────────────────────────
 
@@ -965,7 +1032,7 @@
             audioContext = new AudioContext();
             showStartButton();
             showIdle();
-            showMetronomeWarning();
+            showWarnings();
 
             try {
                 // echo cancellation, noise suppression and automatic volume are all turned off, as they are designed
@@ -1018,7 +1085,7 @@
             analyser = null;
             showStartButton();
             showIdle();
-            showMetronomeWarning();
+            showWarnings();
         }
 
         // connects the microphone to the analyser: directly, or through filters that remove the metronome's clicks while
@@ -1105,8 +1172,8 @@
             metronomeContext.resume();
             startBar();
             planTimer = setInterval(planClicks, PLAN_INTERVAL_MS);
-            showMetronomeButton();
-            showMetronomeWarning();
+            showPlayButton('metronomeBtn', 'metronome', metronomeContext !== null);
+            showWarnings();
             connectMicrophone();
         }
 
@@ -1119,8 +1186,8 @@
             metronomeContext.close(); // this also stops the clicks that are already planned
             metronomeContext = null;
             showBeat(null);
-            showMetronomeButton();
-            showMetronomeWarning();
+            showPlayButton('metronomeBtn', 'metronome', metronomeContext !== null);
+            showWarnings();
             connectMicrophone();
         }
 
@@ -1177,17 +1244,19 @@
             document.querySelectorAll('.beat-dot').forEach((dot, index) => dot.classList.toggle('on', index === beat));
         }
 
-        // the text and color of the metronome's Play button
-        function showMetronomeButton() {
-            const button = document.getElementById('metronomeBtn');
-            button.textContent = metronomeContext ? 'Stop' : 'Play';
-            button.setAttribute('aria-label', metronomeContext ? 'Stop metronome' : 'Play metronome');
-            button.classList.toggle('running', metronomeContext !== null);
+        // the text and color of the metronome's or the drone's Play button
+        function showPlayButton(id, name, isPlaying) {
+            const button = document.getElementById(id);
+            button.textContent = isPlaying ? 'Stop' : 'Play';
+            button.setAttribute('aria-label', (isPlaying ? 'Stop ' : 'Play ') + name);
+            button.classList.toggle('running', isPlaying);
         }
 
-        // warns that the dial may pick up the metronome, when both are on and the metronome plays its low pitch
-        function showMetronomeWarning() {
-            document.getElementById('metronomeWarning').hidden = !(metronomeContext && audioContext && metronomePitch === 'low');
+        // warns that the dial may pick up the metronome's low pitch or the drone, when they are playing while it listens
+        function showWarnings() {
+            const isListening = audioContext !== null;
+            document.getElementById('metronomeWarning').hidden = !(isListening && metronomeContext && metronomePitch === 'low');
+            document.getElementById('droneWarning').hidden = !(isListening && droneContext);
         }
 
         // changes the tempo, keeping it within the limits, and remembers it in this browser for next time. If newTempo
@@ -1284,8 +1353,122 @@
             document.querySelectorAll('.metronome-pitch-btn').forEach(button => {
                 button.classList.toggle('selected', button.dataset.pitch === name);
             });
-            showMetronomeWarning();
+            showWarnings();
             connectMicrophone();
+        }
+
+        // ── Drone ────────────────────────────────────────────────────────────
+
+        function toggleDrone() {
+            if (droneContext) {
+                stopDrone();
+            } else {
+                startDrone();
+            }
+        }
+
+        // starts playing the key note, until stopDrone(). This doesn't need the microphone.
+        function startDrone() {
+            droneContext = new AudioContext();
+            droneContext.resume();
+
+            const harmonics = new Float32Array(DRONE_HARMONICS + 1); // the first one isn't used
+            for (let n = 1; n <= DRONE_HARMONICS; n++) {
+                harmonics[n] = droneHarmonic(n);
+            }
+            droneTone = droneContext.createOscillator();
+            droneTone.setPeriodicWave(droneContext.createPeriodicWave(new Float32Array(harmonics.length), harmonics));
+            droneTone.frequency.value = droneNote().frequency;
+
+            const body = droneContext.createBiquadFilter();
+            body.type = 'peaking';
+            body.frequency.value = DRONE_BODY_FREQUENCY;
+            body.gain.value = DRONE_BODY_DECIBELS;
+            body.Q.value = 1.2;
+            const brightness = droneContext.createBiquadFilter();
+            brightness.type = 'lowpass';
+            brightness.frequency.value = DRONE_BRIGHTNESS;
+            brightness.Q.value = -3;
+
+            // a second, very slow oscillator, which isn't heard itself, but moves the volume up and down around 1
+            const swell = droneContext.createGain();
+            const swellMovement = droneContext.createOscillator();
+            swellMovement.frequency.value = DRONE_SWELL_FREQUENCY;
+            const swellSize = droneContext.createGain();
+            swellSize.gain.value = DRONE_SWELL;
+            swellMovement.connect(swellSize);
+            swellSize.connect(swell.gain);
+
+            // fade in, so it doesn't start with a click
+            droneGain = droneContext.createGain();
+            droneGain.gain.setValueAtTime(0, droneContext.currentTime);
+            droneGain.gain.setTargetAtTime(droneVolume(), droneContext.currentTime, 0.15);
+
+            droneTone.connect(body);
+            body.connect(brightness);
+            brightness.connect(swell);
+            swell.connect(droneGain);
+            droneGain.connect(droneContext.destination);
+            droneTone.start();
+            swellMovement.start();
+
+            showPlayButton('droneBtn', 'drone', true);
+            showWarnings();
+        }
+
+        function stopDrone() {
+            if (!droneContext) {
+                return;
+            }
+            // fade out, so it doesn't end with a click
+            const context = droneContext;
+            droneGain.gain.cancelScheduledValues(context.currentTime);
+            droneGain.gain.setTargetAtTime(0, context.currentTime, 0.05);
+            setTimeout(() => context.close(), 400);
+
+            droneContext = null;
+            droneTone = null;
+            droneGain = null;
+            showPlayButton('droneBtn', 'drone', false);
+            showWarnings();
+        }
+
+        // the note the drone plays, as { name, frequency }: the key note, as tuned in the chosen intonation system, in
+        // the octave above the instrument's lowestDrone
+        function droneNote() {
+            const lowestCents = 1200 * Math.log2(INSTRUMENTS[instrument].lowestDrone / REFERENCE_A);
+            const cents = lowestCents + mod(INTONATIONS[intonation].centsAboveA(key, key) - lowestCents, 1200);
+            return {
+                name: noteNameByFifths(key) + octaveOf(key, cents),
+                frequency: REFERENCE_A * Math.pow(2, cents / 1200)
+            };
+        }
+
+        // shows the drone's note in its heading, and changes to that note if it is playing. Called whenever the key, the
+        // instrument or the intonation system changes.
+        function showDroneNote() {
+            const note = droneNote();
+            document.getElementById('droneHeading').textContent = 'Drone on ' + note.name;
+            if (droneContext) {
+                droneTone.frequency.setTargetAtTime(note.frequency, droneContext.currentTime, 0.02);
+            }
+        }
+
+        // the drone's volume for the slider's position. Squared, to match how we hear: otherwise nearly all of the
+        // difference would be at the low end of the slider.
+        function droneVolume() {
+            return DRONE_MAX_VOLUME * Math.pow(droneSliderPosition / 100, 2);
+        }
+
+        // called by the volume slider, and on page load: changes the drone's volume, and remembers it in this browser
+        // for next time
+        function setDroneVolume(position) {
+            droneSliderPosition = Number(position);
+            localStorage.setItem('violinTuner.droneVolume', droneSliderPosition);
+            document.getElementById('droneSlider').value = droneSliderPosition;
+            if (droneContext) {
+                droneGain.gain.setTargetAtTime(droneVolume(), droneContext.currentTime, 0.03);
+            }
         }
 
         // ── Helpers ──────────────────────────────────────────────────────────
@@ -1335,19 +1518,13 @@
             return Math.floor(semitonesAboveC0 / 12);
         }
 
-        // the key note the Play along tab uses, as a number of fifths above A: the chosen key, or D for equal temperament
-        function currentKeyNote() {
-            return INTONATIONS[intonation].usesKey ? key : EQUAL_TEMPERAMENT_SPELLING_KEY;
-        }
-
         // The 12 notes the Play along tab compares against, as numbers of fifths above A: the notes from 5 fifths below
         // the key note to 6 fifths above it. This covers the major scale, the natural, harmonic and melodic minor
         // scales, the raised 4th and the lowered 2nd, so major and minor keys on the same key note share the same
         // notes. E.g. D gives E♭ B♭ F C G D A E B F♯ C♯ G♯, and E gives F C G D A E B F♯ C♯ G♯ D♯ A♯.
         function keyNotes() {
-            const keyNote = currentKeyNote();
             const notes = [];
-            for (let fifths = keyNote - 5; fifths <= keyNote + 6; fifths++) {
+            for (let fifths = key - 5; fifths <= key + 6; fifths++) {
                 notes.push(fifths);
             }
             return notes;
@@ -1361,7 +1538,7 @@
             // for each of the 12 notes, find the octave closest to the pitch, then pick the closest of those
             let nearest = null;
             for (const fifths of keyNotes()) {
-                const noteCents = INTONATIONS[intonation].centsAboveA(fifths, currentKeyNote());
+                const noteCents = INTONATIONS[intonation].centsAboveA(fifths, key);
                 const octaves = Math.round((centsAboveA4 - noteCents) / 1200);
                 const cents = noteCents + octaves * 1200;
                 if (!nearest || Math.abs(centsAboveA4 - cents) < Math.abs(centsAboveA4 - nearest.cents)) {
@@ -1505,7 +1682,7 @@
                     }
                     // how far the open string is from the in tune note, within an octave
                     const stringCents = 1200 * Math.log2(string.frequency / REFERENCE_A);
-                    const noteCents = INTONATIONS[intonation].centsAboveA(fifths, currentKeyNote());
+                    const noteCents = INTONATIONS[intonation].centsAboveA(fifths, key);
                     const cents = mod(stringCents - noteCents + 600, 1200) - 600;
                     if (Math.abs(cents) > 0.5) {
                         (cents > 0 ? sharp : flat).push(string.name);
@@ -1650,16 +1827,18 @@
             selectString('auto');
             showOpenStringsHelp();
             showSettingsSummary();
+            showDroneNote();
             resetReadings();
         }
 
         // called by the tabs, and on page load: 'strings' for the Tune tab, or 'notes' for Play along. Remembers the
-        // choice in this browser for next time. If the tuner is running, it keeps running, but the metronome stops when
-        // leaving its tab, as it has no Stop button in the other one.
+        // choice in this browser for next time. If the tuner is running, it keeps running, but the metronome and
+        // the drone stop when leaving their tab, as they have no Stop buttons in the other one.
         function selectMode(name) {
             mode = name;
             if (name !== 'notes') {
                 stopMetronome();
+                stopDrone();
             }
             localStorage.setItem('violinTuner.mode', name);
             document.querySelectorAll('.tab-btn').forEach(button => {
@@ -1668,6 +1847,7 @@
                 button.setAttribute('aria-current', isSelected ? 'page' : 'false');
             });
             document.getElementById('card').classList.toggle('play-along', name === 'notes');
+            document.getElementById('keyChoice').hidden = name !== 'notes';
             document.getElementById('tuneSection').hidden = name !== 'strings';
             document.getElementById('playAlongSection').hidden = name !== 'notes';
             showStartButton();
@@ -1684,19 +1864,20 @@
                 button.classList.toggle('selected', button.dataset.intonation === name);
             });
             document.getElementById('intonationHelp').textContent = INTONATIONS[name].help;
-            document.getElementById('keyRow').hidden = !INTONATIONS[name].usesKey;
             showOpenStringsHelp();
             showSettingsSummary();
+            showDroneNote();
             resetReadings();
         }
 
-        // called by the key dropdown, and on page load: switches the key note (a number of fifths above A) for
-        // intonation systems that use a key, and remembers the choice in this browser for next time
+        // called by the key dropdown, and on page load: switches the key note (a number of fifths above A) for the
+        // dial and the drone, and remembers the choice in this browser for next time
         function selectKey(fifths) {
             key = fifths;
             localStorage.setItem('violinTuner.key', fifths);
             document.getElementById('keySelect').value = fifths;
             showOpenStringsHelp();
+            showDroneNote();
             resetReadings();
         }
 
@@ -1735,6 +1916,8 @@
         selectBeatsPerBar([1, 2, 3, 4, 5, 6].includes(savedBeats) ? savedBeats : 4);
         const savedSubdivision = Number(localStorage.getItem('violinTuner.subdivision'));
         selectSubdivision([1, 2, 3, 4].includes(savedSubdivision) ? savedSubdivision : 1);
+        const savedVolume = Number(localStorage.getItem('violinTuner.droneVolume'));
+        setDroneVolume(savedVolume >= MIN_DRONE_SLIDER && savedVolume <= 100 ? savedVolume : DEFAULT_DRONE_SLIDER);
         const savedPitch = localStorage.getItem('violinTuner.metronomePitch');
         selectMetronomePitch(METRONOME_PITCHES[savedPitch] ? savedPitch : 'low');
     </script>

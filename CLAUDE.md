@@ -1,8 +1,8 @@
 # Violin tuner and metronome tool for violinists and potentially other string musicians - project guide for Claude
 
-Violin Tuner is a static website, hosted on Github Pages, which provides a simple tuner app and metronome functionality for violinists. The tuner works for violin, viola and cello, and the page can be installed as an app that works offline. The Play along tab has a metronome, and is getting a drone.
+Violin Tuner is a static website, hosted on Github Pages, which provides a simple tuner app and metronome functionality for violinists. The tuner works for violin, viola and cello, and the page can be installed as an app that works offline. The Play along tab has the dial, a metronome and a drone, which can all be used together.
 
-**Read the relevant section of [CLAUDE-DECISIONS.md](CLAUDE-DECISIONS.md) before changing how any of these work:** pitch detection, the Tune tab, the Play along tab and its intonation systems, the metronome, the installable app, or the look of the page. It explains how they work and why, including things that are easy to break without noticing.
+**Read the relevant section of [CLAUDE-DECISIONS.md](CLAUDE-DECISIONS.md) before changing how any of these work:** pitch detection, the Tune tab, the Play along tab and its intonation systems, the metronome, the drone, the installable app, or the look of the page. It explains how they work and why, including things that are easy to break without noticing.
 
 ## Structure of the project and architectural principles
 
@@ -28,9 +28,7 @@ Violin Tuner is a static website, hosted on Github Pages, which provides a simpl
 
 Keep this section short: only what is in progress, and ideas for later. The plan for a larger feature gets its own file while it's being built (`CLAUDE-PLAN-<feature>.md`, also listed in `_config.yml`). When it's finished, move the decisions worth keeping to CLAUDE-DECISIONS.md, without the steps and commits, and delete the plan.
 
-In progress:
-
-- The drone in the Play along tab. See [CLAUDE-PLAN-PLAY-ALONG.md](CLAUDE-PLAN-PLAY-ALONG.md).
+In progress: nothing.
 
 Ideas for later:
 

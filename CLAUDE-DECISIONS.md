@@ -27,9 +27,10 @@ Known limitations:
 
 - Equal temperament is the default, set by `DEFAULT_INTONATION`. Strings tuned in pure fifths read slightly off in it (G -3.9, D -2.0, E +2.0 cents, and the viola's and cello's C -5.9 cents, which shows as out of tune). This is correct.
 - Notes are identified by their number of fifths above A, not by semitones, as in Pythagorean D♯ and E♭ are different pitches (23.5 cents apart).
-- So Pythagorean needs a key too, to know which of the two is meant. A key's 12 notes run from 5 fifths below the key note to 6 above it. That covers major and all the minor scales, the raised 4th and the lowered 2nd, so major and minor keys share one entry in the key picker.
+- So Pythagorean needs a key, just like Just does, to know which of the two is meant. A key's 12 notes run from 5 fifths below the key note to 6 above it. That covers major and all the minor scales, the raised 4th and the lowered 2nd, so major and minor keys share one entry in the key picker.
 - The key note is always tuned in pure fifths from A, as violinists tune key notes so that the open strings ring. So with G, D, A or E as the key, it matches the open string exactly.
-- Equal temperament has no key picker, and spells notes as in D, which suits the common string keys.
+- In equal temperament the key doesn't change the pitches, only the note names (e.g. G♯ in D, but A♭ in E♭). So the key picker is always shown and always does something for the dial, although the drone needs it in every intonation system.
+- The key picker is above the dial, next to the intonation. In the drone section it looked like it only mattered for the drone, while in Pythagorean and Just it decides what is in tune.
 - Just intonation accepts the syntonic comma. An open string that is the key's 3rd, 6th or 7th reads 21.5 cents off, e.g. the open A and E in C. This is correct: the player should use a fingered note there, and a note under the dial says so.
 - Just measures every note from the key note, as when practicing against a drone. It doesn't check double stops, where the upper note is tuned to the lower one instead, as the tuner only hears one note at a time.
 
@@ -44,6 +45,14 @@ Known limitations:
 - The filter for the high pitch is only used while it's playing. Its settings depend on each other: at 3500 Hz instead of 2600 Hz it let loud clicks through, and without the extra volume after it, quiet notes were no longer heard.
 - Tested by mixing the clicks with recordings of a violin: no wrong notes with the high pitch, also with sixteenths at 120 bpm.
 - Ignoring the microphone around each click doesn't work instead. A reading needs 93 milliseconds of sound, so with fast sixteenths there would be no readings at all.
+
+## Drone
+
+- It plays the key note, tuned as in the chosen intonation system, so in Just the dial and the drone always agree.
+- It has its own Web Audio context, never asks for the microphone, and stops when the Tune tab is opened, all like the metronome.
+- The violin's notes are G3 to F♯4. The viola's and the cello's are C3 to B3, as phone speakers can barely play the cello's lowest octave.
+- The sound is made without sound files. The pitch is completely steady, with no chorus or vibrato, so that the beats against an out of tune note are easy to hear. Only the volume moves a little.
+- Without headphones the dial can show the drone instead of the playing. This isn't filtered out, as the point of a drone is to tune to it by ear. A warning is shown while both are on.
 
 ## Installable app (PWA)
 

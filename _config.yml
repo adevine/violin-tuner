@@ -2,5 +2,4 @@
 exclude:
     - CLAUDE.md
     - CLAUDE-DECISIONS.md
-    - CLAUDE-PLAN-PLAY-ALONG.md
     - README.md
