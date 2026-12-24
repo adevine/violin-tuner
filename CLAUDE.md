@@ -33,7 +33,6 @@ In progress: nothing.
 
 Ideas for later:
 
-- Playing a reference tone in the Tune tab.
 - An equal temperament option for the Tune tab, for matching a piano.
 - Ignoring readings nowhere near an open string in the Tune tab, which would avoid the flat G shown when the A is played after the D (see the known limitations of pitch detection).
 - Checking double stops, which would need hearing two notes at once.

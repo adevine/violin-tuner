@@ -22,6 +22,7 @@ Known limitations:
 ## Tune tab
 
 - The strings are always tuned in pure fifths from the A, whatever intonation system is chosen for the Play along tab. This can be confusing, so the line above the dial says "Pure fifths" in this tab, and the settings explain it.
+- There's no reference tone to tune to by ear, as the drone in the Play along tab already does nearly the same, and it would add more to the interface.
 - In the code, the tabs are called `strings` (Tune) and `notes` (Play along), see `selectMode()`.
 
 ## Reference pitch
