@@ -44,7 +44,7 @@ test('every note from C2 to C7', async t => {
         const problems = [];
         for (let semitones = -33; semitones <= 27; semitones++) { // from A4
             const frequency = 440 * 2 ** (semitones / 12);
-            const pitch = detectPitch(makeTone(frequency, [1, 0.6, 0.4, 0.3, 0.2, 0.1], sampleRate), sampleRate, 50, MAX_FREQUENCY);
+            const pitch = detectPitch(makeTone(frequency, [1, 0.6, 0.4, 0.3, 0.2, 0.1], sampleRate), sampleRate, 45, MAX_FREQUENCY);
             const allowedCents = semitones <= 19 ? 1.5 : 5; // less exact above E6: see "High notes" in CLAUDE-DECISIONS.md
             if (pitch === null || Math.abs(centsBetween(pitch, frequency)) > allowedCents) {
                 problems.push({ semitones, frequency, pitch });

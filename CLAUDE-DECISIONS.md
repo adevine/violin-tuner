@@ -21,8 +21,15 @@ Known limitations:
 
 ## Tune tab
 
-- The strings are always tuned in pure fifths from A = 440 Hz, whatever intonation system is chosen for the Play along tab. This can be confusing, so the line above the dial says "Pure fifths" in this tab, and the settings explain it.
+- The strings are always tuned in pure fifths from the A, whatever intonation system is chosen for the Play along tab. This can be confusing, so the line above the dial says "Pure fifths" in this tab, and the settings explain it.
 - In the code, the tabs are called `strings` (Tune) and `notes` (Play along), see `selectMode()`.
+
+## Reference pitch
+
+- One setting for both tabs and the drone: the frequency of A4, from 430 to 450 Hz, or 415 for baroque music. It's in the settings, as most people never change it or set it once.
+- The line above the dial only mentions it when it isn't 440, so that nobody tunes to the wrong A by accident.
+- Everything else is stored relative to the A, so only `openStrings()`, `nearestNote()` and `droneNote()` use it. `lowestDrone` in `INSTRUMENTS` is meant for A = 440 and doesn't move with it, or a low A would make some drone notes jump up an octave.
+- The cello's `minFrequency` was lowered from 50 to 45 Hz for this, as a pure tone is only heard from about 1.25 times that, and its C string is 61.5 Hz at A = 415.
 
 ## Play along tab and its intonation systems
 

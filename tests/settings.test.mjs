@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import { openBrowser } from './helpers.mjs';
 
 const getState = page => page.run(() =>
-    ({ mode, instrument, intonation, key, tempo, beatsPerBar, subdivision, metronomePitch, droneVolume: droneSliderPosition }));
+    ({ mode, instrument, referencePitch, intonation, key, tempo, beatsPerBar, subdivision, metronomePitch, droneVolume: droneSliderPosition }));
 
 const DEFAULTS = {
-    mode: 'strings', instrument: 'violin', intonation: 'equal', key: -1,
+    mode: 'strings', instrument: 'violin', referencePitch: 440, intonation: 'equal', key: -1,
     tempo: 92, beatsPerBar: 4, subdivision: 1, metronomePitch: 'low', droneVolume: 60
 };
 
@@ -38,6 +38,7 @@ test('everything is remembered', async t => {
     await page.changeSetting('[data-instrument="cello"]');
     await page.changeSetting('[data-intonation="just"]');
     await page.changeSetting('[data-pitch="high"]');
+    await page.choose('#referencePitchSelect', 442);
     await page.choose('#keySelect', 2);
     await page.choose('#tempoInput', 77);
     await page.choose('#beatsSelect', 6);
@@ -45,13 +46,13 @@ test('everything is remembered', async t => {
     await page.choose('#droneSlider', 35);
     await page.reload();
     await page.checkEqual('after a reload', await getState(page), {
-        mode: 'notes', instrument: 'cello', intonation: 'just', key: 2,
+        mode: 'notes', instrument: 'cello', referencePitch: 442, intonation: 'just', key: 2,
         tempo: 77, beatsPerBar: 6, subdivision: 3, metronomePitch: 'high', droneVolume: 35
     });
     await page.checkEqual('the controls show it too', await page.run(() => [
-        ...['keySelect', 'tempoInput', 'beatsSelect', 'subdivisionSelect', 'droneSlider'].map(id => document.getElementById(id).value),
+        ...['referencePitchSelect', 'keySelect', 'tempoInput', 'beatsSelect', 'subdivisionSelect', 'droneSlider'].map(id => document.getElementById(id).value),
         ...[...document.querySelectorAll('.selected')].map(button => button.textContent.trim())
-    ]), ['2', '77', '6', '3', '35', 'Play along', 'Auto', 'Cello', 'Just', 'High']);
+    ]), ['442', '2', '77', '6', '3', '35', 'Play along', 'Auto', 'Cello', 'Just', 'High']);
 });
 
 test('sharing the browser\'s storage with the other apps', async t => {
@@ -72,7 +73,7 @@ test('saved data that makes no sense', async t => {
     const page = await openBrowser(t);
     await page.openWith(Object.fromEntries(Object.keys(DEFAULTS).map(name => [name, 'nonsense'])));
     await page.checkEqual('the defaults are used', await getState(page), DEFAULTS);
-    await page.openWith({ key: 50, tempo: 9999, beatsPerBar: 0, subdivision: 9, droneVolume: 500 });
+    await page.openWith({ referencePitch: 4400, key: 50, tempo: 9999, beatsPerBar: 0, subdivision: 9, droneVolume: 500 });
     await page.checkEqual('numbers that are too large or small', await getState(page), { ...DEFAULTS, tempo: 240 });
     await page.checkEqual('there are no errors in the page', page.errors, []);
 });

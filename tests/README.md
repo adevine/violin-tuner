@@ -32,6 +32,7 @@ If Chrome isn't found, set the `CHROME_PATH` environment variable to where it is
 | tune.test.mjs | The Tune tab: the string buttons, the dial, each instrument, and starting and stopping the microphone |
 | play-along.test.mjs | The dial in the Play along tab: the intonation systems, the note names, and the key |
 | metronome.test.mjs | The clicks, the tempo, and whether the clicks disturb the dial |
+| reference-pitch.test.mjs | The reference pitch, and whether the strings, the dial and the drone all follow it |
 | drone.test.mjs | The drone's notes in each intonation system, and its volume |
 | settings.test.mjs | The settings dialog, and what the page remembers |
 | layout.test.mjs | The ? button, and whether the page fits on every screen size |

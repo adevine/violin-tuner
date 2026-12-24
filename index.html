@@ -567,6 +567,15 @@
             margin: 20px 0 8px;
             font-size: 1em;
         }
+        .reference-pitch-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+        .reference-pitch-row h3 {
+            margin: 0;
+        }
         #closeSettingsBtn {
             display: block;
             margin: 20px 0 0 auto;
@@ -631,7 +640,7 @@
             <b>Tune:</b> click "Start listening" and allow microphone access, then play one open string at a time.<br/>
             <b>Play along:</b> play with the metronome or a drone, and click "Listen" to check the intonation of any note you play. Choose the key you play in above the dial.<br/>
             The needle shows how far the note is from its correct pitch, and turns green when it is in tune.<br/>
-            Choose your instrument, and the intonation for Play along, in the settings (the gear button).
+            Choose your instrument, the reference pitch (e.g. A = 442 Hz), and the intonation for Play along, in the settings (the gear button).
         </p>
 
         <div class="above-dial">
@@ -750,8 +759,15 @@
                 <button class="choice-btn instrument-btn" data-instrument="cello" onclick="selectInstrument('cello')">Cello</button>
             </div>
 
+            <div class="reference-pitch-row">
+                <h3><label for="referencePitchSelect">Reference pitch</label></h3>
+                <!-- options are added by showReferencePitchOptions() -->
+                <select id="referencePitchSelect" onchange="selectReferencePitch(Number(this.value))"></select>
+            </div>
+            <p class="help-text">The A that everything is tuned from. 440 Hz is the standard, many orchestras use 442 or 443 Hz, and baroque music often uses 415 Hz. The cello's A string is an octave lower.</p>
+
             <h3>Intonation in the Tune tab</h3>
-            <p class="help-text">Strings are always tuned in pure fifths from A = 440 Hz (the cello's A string is an octave lower, at 220 Hz).</p>
+            <p class="help-text">Strings are always tuned in pure fifths from the A.</p>
 
             <h3>Intonation in the Play along tab</h3>
             <!-- intonation system buttons, added by showIntonationButtons() -->
@@ -780,30 +796,40 @@
     <script>
         // ── Settings ─────────────────────────────────────────────────────────
 
-        // the reference pitch for the A string, in Hz
-        const REFERENCE_A = 440;
+        // the reference pitches to choose from: the frequency of A4, the violin's A string, in Hz. 415 is for baroque
+        // music, and is about a semitone lower than usual.
+        const REFERENCE_PITCHES = [415];
+        for (let frequency = 430; frequency <= 450; frequency++) {
+            REFERENCE_PITCHES.push(frequency);
+        }
+
+        // the reference pitch used until the user picks another one
+        const DEFAULT_REFERENCE_PITCH = 440;
 
         // the instruments that can be tuned, and their open strings from lowest to highest. The strings are tuned in
         // pure (just intonation) fifths from the A string: each string is 3/2 the frequency of the string below it.
         // So on the violin E = A * 3/2, D = A * 2/3, G = D * 2/3 = A * 4/9, and on the viola C = G * 2/3 = A * 8/27.
-        // The cello's strings are an octave (half the frequency) below the viola's.
+        // The cello's strings are an octave (half the frequency) below the viola's. ratio is the string's frequency
+        // divided by the reference pitch: see openStrings().
         //
         // minFrequency is the lowest frequency the pitch detection looks for, in Hz. It comfortably covers the
-        // lowest string, even when badly out of tune, and keeps the pitch detection quicker on higher instruments.
+        // lowest string, even when badly out of tune or with a low reference pitch, and keeps the pitch detection quicker
+        // on higher instruments. It must be well below the lowest note, as a pure tone is only heard from about 1.25
+        // times minFrequency.
         //
-        // lowestDrone is the lowest frequency the drone may play, in Hz. Its 12 notes are in the octave above that, just
-        // below G3 for the violin, and C3 for the others. The cello's could be an octave lower, but phone speakers can
-        // barely play that.
+        // lowestDrone is the lowest frequency the drone may play, in Hz (when A = 440). Its 12 notes are in the octave
+        // above that, just below G3 for the violin, and C3 for the others. The cello's could be an octave lower, but
+        // phone speakers can barely play that.
         const INSTRUMENTS = {
             violin: {
                 label: 'Violin',
                 minFrequency: 100,
                 lowestDrone: 194,
                 strings: [
-                    { name: 'G', frequency: REFERENCE_A * 4 / 9 },
-                    { name: 'D', frequency: REFERENCE_A * 2 / 3 },
-                    { name: 'A', frequency: REFERENCE_A },
-                    { name: 'E', frequency: REFERENCE_A * 3 / 2 }
+                    { name: 'G', ratio: 4 / 9 },
+                    { name: 'D', ratio: 2 / 3 },
+                    { name: 'A', ratio: 1 },
+                    { name: 'E', ratio: 3 / 2 }
                 ]
             },
             viola: {
@@ -811,21 +837,21 @@
                 minFrequency: 80,
                 lowestDrone: 129,
                 strings: [
-                    { name: 'C', frequency: REFERENCE_A * 8 / 27 },
-                    { name: 'G', frequency: REFERENCE_A * 4 / 9 },
-                    { name: 'D', frequency: REFERENCE_A * 2 / 3 },
-                    { name: 'A', frequency: REFERENCE_A }
+                    { name: 'C', ratio: 8 / 27 },
+                    { name: 'G', ratio: 4 / 9 },
+                    { name: 'D', ratio: 2 / 3 },
+                    { name: 'A', ratio: 1 }
                 ]
             },
             cello: {
                 label: 'Cello',
-                minFrequency: 50,
+                minFrequency: 45,
                 lowestDrone: 129,
                 strings: [
-                    { name: 'C', frequency: REFERENCE_A * 4 / 27 },
-                    { name: 'G', frequency: REFERENCE_A * 2 / 9 },
-                    { name: 'D', frequency: REFERENCE_A / 3 },
-                    { name: 'A', frequency: REFERENCE_A / 2 }
+                    { name: 'C', ratio: 4 / 27 },
+                    { name: 'G', ratio: 2 / 9 },
+                    { name: 'D', ratio: 1 / 3 },
+                    { name: 'A', ratio: 1 / 2 }
                 ]
             }
         };
@@ -858,21 +884,21 @@
         const INTONATIONS = {
             equal: {
                 label: 'Equal temp.',
-                help: 'Equal temperament, as on a piano, from A = 440 Hz. Open strings tuned in pure fifths read a few cents off (up to 6 cents on a C string). The key doesn\'t change the pitches, only the note names, e.g. G♯ in D but A♭ in E♭.',
+                help: 'Equal temperament, as on a piano. Open strings tuned in pure fifths read a few cents off (up to 6 cents on a C string). The key doesn\'t change the pitches, only the note names, e.g. G♯ in D but A♭ in E♭.',
                 usesKey: false,
                 // every fifth is exactly 700 cents, so every semitone is exactly 100 cents
                 centsAboveA: fifths => fifths * 700
             },
             pythagorean: {
                 label: 'Pythagorean',
-                help: 'Pythagorean intonation, for scales and melodies: every note is a chain of pure fifths from A = 440 Hz, like the open strings. Major thirds and leading tones are high, and half steps are narrow. The key decides which sharps and flats are used, e.g. G♯ (high) in A major but A♭ (low) in E♭ major.',
+                help: 'Pythagorean intonation, for scales and melodies: every note is a chain of pure fifths from the A, like the open strings. Major thirds and leading tones are high, and half steps are narrow. The key decides which sharps and flats are used, e.g. G♯ (high) in A major but A♭ (low) in E♭ major.',
                 usesKey: true,
                 // every fifth is a pure fifth
                 centsAboveA: fifths => fifths * PURE_FIFTH_CENTS
             },
             just: {
                 label: 'Just',
-                help: 'Just intonation, as when playing against a drone on the key note: every note is a pure interval from the key note (e.g. the major third is 5/4), and the key note is tuned in pure fifths from A = 440 Hz, like the open strings. The 3rd, 6th and 7th of the key are 21.5 cents lower than in Pythagorean. This checks single notes against the key note, not double stops, where the upper note is tuned to the lower one.',
+                help: 'Just intonation, as when playing against a drone on the key note: every note is a pure interval from the key note (e.g. the major third is 5/4), and the key note is tuned in pure fifths from the A, like the open strings. The 3rd, 6th and 7th of the key are 21.5 cents lower than in Pythagorean. This checks single notes against the key note, not double stops, where the upper note is tuned to the lower one.',
                 usesKey: true,
                 // the key note, tuned in pure fifths from A, then the pure interval up from the key note
                 centsAboveA: (fifths, keyNote) => keyNote * PURE_FIFTH_CENTS + 1200 * Math.log2(JUST_RATIOS[fifths - keyNote])
@@ -990,6 +1016,7 @@
         let lastHeardTime = 0;       // when a note was last heard, from performance.now()
         let instrument = 'violin';   // the instrument being tuned, one of the keys of INSTRUMENTS
         let selectedString = 'auto'; // 'auto', or the name of the string to tune (e.g. 'G')
+        let referencePitch = DEFAULT_REFERENCE_PITCH; // the frequency of A4, one of REFERENCE_PITCHES
         let mode = 'strings';        // the open tab: 'strings' for Tune, or 'notes' for Play along
         let intonation = DEFAULT_INTONATION; // the intonation system for the Play along tab, one of the keys of INTONATIONS
         let key = DEFAULT_KEY;       // the key note, as a number of fifths above A
@@ -1153,7 +1180,7 @@
             if (mode === 'notes') {
                 target = nearestNote(smoothedFrequency);
             } else {
-                const strings = INSTRUMENTS[instrument].strings;
+                const strings = openStrings();
                 target = selectedString === 'auto'
                     ? nearestString(strings, smoothedFrequency)
                     : strings.find(string => string.name === selectedString);
@@ -1446,13 +1473,14 @@
         }
 
         // the note the drone plays, as { name, frequency }: the key note, as tuned in the chosen intonation system, in
-        // the octave above the instrument's lowestDrone
+        // the octave above the instrument's lowestDrone. That doesn't move with the reference pitch, or a low one would
+        // make some notes jump up an octave.
         function droneNote() {
-            const lowestCents = 1200 * Math.log2(INSTRUMENTS[instrument].lowestDrone / REFERENCE_A);
+            const lowestCents = 1200 * Math.log2(INSTRUMENTS[instrument].lowestDrone / 440);
             const cents = lowestCents + mod(INTONATIONS[intonation].centsAboveA(key, key) - lowestCents, 1200);
             return {
                 name: noteNameByFifths(key) + octaveOf(key, cents),
-                frequency: REFERENCE_A * Math.pow(2, cents / 1200)
+                frequency: referencePitch * Math.pow(2, cents / 1200)
             };
         }
 
@@ -1540,6 +1568,11 @@
             return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
         }
 
+        // the instrument's open strings, as { name, frequency }, tuned from the reference pitch
+        function openStrings() {
+            return INSTRUMENTS[instrument].strings.map(({ name, ratio }) => ({ name, frequency: ratio * referencePitch }));
+        }
+
         // the string whose target frequency is closest to frequency (measured in cents, not Hz, to match how we hear)
         function nearestString(strings, frequency) {
             let nearest = strings[0];
@@ -1593,7 +1626,7 @@
         // In the Play along tab, the in tune note nearest to frequency, in the chosen intonation system, as
         // { name, frequency }. The note being shown (currentNote) is kept unless another note is clearly closer.
         function nearestNote(frequency) {
-            const centsAboveA4 = 1200 * Math.log2(frequency / REFERENCE_A);
+            const centsAboveA4 = 1200 * Math.log2(frequency / referencePitch);
 
             // for each of the 12 notes, find the octave closest to the pitch, then pick the closest of those
             let nearest = null;
@@ -1613,7 +1646,7 @@
             }
             return {
                 name: noteNameByFifths(currentNote.fifths) + octaveOf(currentNote.fifths, currentNote.cents),
-                frequency: REFERENCE_A * Math.pow(2, currentNote.cents / 1200)
+                frequency: referencePitch * Math.pow(2, currentNote.cents / 1200)
             };
         }
 
@@ -1689,7 +1722,7 @@
         function showStringButtons() {
             const container = document.getElementById('stringButtons');
             container.querySelectorAll('.string-btn:not([data-string="auto"])').forEach(button => button.remove());
-            for (const string of INSTRUMENTS[instrument].strings) {
+            for (const string of openStrings()) {
                 const button = document.createElement('button');
                 button.className = 'string-btn';
                 button.dataset.string = string.name;
@@ -1712,6 +1745,17 @@
                 button.onclick = () => selectIntonation(name);
                 button.textContent = INTONATIONS[name].label;
                 container.appendChild(button);
+            }
+        }
+
+        // adds an option to the reference pitch dropdown for each one in REFERENCE_PITCHES
+        function showReferencePitchOptions() {
+            const select = document.getElementById('referencePitchSelect');
+            for (const frequency of REFERENCE_PITCHES) {
+                const option = document.createElement('option');
+                option.value = frequency;
+                option.textContent = 'A = ' + frequency + ' Hz';
+                select.appendChild(option);
             }
         }
 
@@ -1741,7 +1785,7 @@
                         continue;
                     }
                     // how far the open string is from the in tune note, within an octave
-                    const stringCents = 1200 * Math.log2(string.frequency / REFERENCE_A);
+                    const stringCents = 1200 * Math.log2(string.ratio);
                     const noteCents = INTONATIONS[intonation].centsAboveA(fifths, key);
                     const cents = mod(stringCents - noteCents + 600, 1200) - 600;
                     if (Math.abs(cents) > 0.5) {
@@ -1829,10 +1873,15 @@
             startBtn.classList.toggle('running', audioContext !== null);
         }
 
-        // the line above the dial with the instrument and the intonation used in the open tab, e.g. "Violin · Just"
+        // the line above the dial with the instrument and the intonation used in the open tab, e.g. "Violin · Just". Also
+        // has the reference pitch if it isn't the usual one, so that nobody tunes to it by accident.
         function showSettingsSummary() {
             const intonationLabel = mode === 'notes' ? INTONATIONS[intonation].label : 'Pure fifths';
-            document.getElementById('settingsSummary').textContent = INSTRUMENTS[instrument].label + ' · ' + intonationLabel;
+            const parts = [INSTRUMENTS[instrument].label, intonationLabel];
+            if (referencePitch !== DEFAULT_REFERENCE_PITCH) {
+                parts.push('A\u00a0=\u00a0' + referencePitch); // with spaces that keep it on one line
+            }
+            document.getElementById('settingsSummary').textContent = parts.join(' · ');
         }
 
         // called by the gear button, and the line above the dial
@@ -1886,6 +1935,19 @@
             showStringButtons();
             selectString('auto');
             showOpenStringsHelp();
+            showSettingsSummary();
+            showDroneNote();
+            resetReadings();
+        }
+
+        // called by the reference pitch dropdown, and on page load: switches the frequency of A4 that everything is tuned
+        // from, and remembers the choice in this browser for next time
+        function selectReferencePitch(frequency) {
+            referencePitch = frequency;
+            localStorage.setItem('violinTuner.referencePitch', frequency);
+            document.getElementById('referencePitchSelect').value = frequency;
+            showStringButtons();
+            selectString(selectedString); // the string buttons are new, so select the same one again
             showSettingsSummary();
             showDroneNote();
             resetReadings();
@@ -1960,6 +2022,7 @@
 
         drawDial();
         showIntonationButtons();
+        showReferencePitchOptions();
         showKeyOptions();
         addTempoHold('slowerBtn', -1);
         addTempoHold('fasterBtn', 1);
@@ -1968,6 +2031,8 @@
         // "violinTuner.", as the other apps on www.alexdevine.com share the same localStorage.
         const savedInstrument = localStorage.getItem('violinTuner.instrument');
         selectInstrument(INSTRUMENTS[savedInstrument] ? savedInstrument : 'violin');
+        const savedReferencePitch = Number(localStorage.getItem('violinTuner.referencePitch'));
+        selectReferencePitch(REFERENCE_PITCHES.includes(savedReferencePitch) ? savedReferencePitch : DEFAULT_REFERENCE_PITCH);
         selectMode(localStorage.getItem('violinTuner.mode') === 'notes' ? 'notes' : 'strings');
         const savedIntonation = localStorage.getItem('violinTuner.intonation');
         selectIntonation(INTONATIONS[savedIntonation] ? savedIntonation : DEFAULT_INTONATION);
