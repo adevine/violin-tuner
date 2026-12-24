@@ -48,4 +48,5 @@ The other files are shared code (helpers.mjs), a small program that opens the pa
 - The tests make no sound and don't use your microphone. The page gets a fake microphone, which hears the recordings and tones that the tests play, and the sound for the speakers goes to a meter instead.
 - They use their own empty browser profile, so they never touch your settings.
 - They can't check real speakers, microphones or iPhones (e.g. silent mode), so try those by hand after changing anything related to them.
+- Very rarely, Chrome gets stuck on a Mac when it starts. The test then fails after about 20 seconds, with a message to run it again.
 - This folder is listed in _config.yml, so it isn't published to the website.
