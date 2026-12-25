@@ -11,7 +11,7 @@ test('the drone\'s notes', async t => {
     await page.click('#droneBtn');
     await page.checkEqual('it never asks for the microphone', await page.run(() => fakeSound.microphoneRequests), []);
     // let the dial listen to the drone
-    await page.setSpeakersHeard(true);
+    await page.setSpeakersHeard(0.3);
     await page.click('#startBtn');
 
     // the violin's notes are G3 to F♯4, and the others' C3 to B3

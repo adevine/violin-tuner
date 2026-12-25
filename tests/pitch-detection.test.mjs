@@ -62,6 +62,11 @@ test('sounds without a clear note', async t => {
     await t.test('noise', () => assert.equal(detect(new Float32Array(WINDOW_SIZE).map(() => random() * 0.2)), null));
     await t.test('a note that is too quiet', () =>
         assert.equal(detect(setVolume(makeTone(440, [1], 44100), 0.0005)), null));
+    await t.test('tones that are too high, which aren\'t read as lower notes', () => {
+        for (const frequency of [2300, 3000, 4500, 6000]) { // 4500 Hz is the metronome's high pitch
+            assert.equal(detect(makeTone(frequency, [1], 44100)), null, `${frequency} Hz`);
+        }
+    });
 });
 
 test('recordings of a violin', async t => {

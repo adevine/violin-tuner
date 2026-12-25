@@ -80,7 +80,7 @@ test('the reference pitch of the drone', async t => {
 
     await page.run(() => { selectInstrument('violin'); selectIntonation('equal'); selectKey(0); selectReferencePitch(440); });
     await page.click('#droneBtn');
-    await page.setSpeakersHeard(true);
+    await page.setSpeakersHeard(0.3);
     await page.click('#startBtn');
     await page.waitForNote('A3');
     await page.choose('#referencePitchSelect', 442);

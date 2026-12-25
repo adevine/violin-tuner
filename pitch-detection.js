@@ -91,9 +91,7 @@ function detectPitch(samples, sampleRate, minFrequency, maxFrequency) {
                 bestInHump = lag;
             }
         } else if (bestInHump >= 0) {
-            if (bestInHump >= minLag) {
-                peaks.push(bestInHump);
-            }
+            peaks.push(bestInHump);
             bestInHump = -1;
         }
     }
@@ -127,7 +125,10 @@ function detectPitch(samples, sampleRate, minFrequency, maxFrequency) {
         period = double;
     }
 
-    if (period.height < MIN_CLARITY) {
+    // a sound above maxFrequency also lines up with itself after 2, 3 or more periods, so it could be mistaken for a
+    // lower note: e.g. the metronome's 4500 Hz clicks for 1500 Hz. That's why the periods that are too short are only
+    // ruled out here, and not when looking for the peaks.
+    if (period.lag < minLag || period.height < MIN_CLARITY) {
         return null;
     }
     return sampleRate / period.lag;

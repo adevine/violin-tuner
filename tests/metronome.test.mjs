@@ -98,11 +98,12 @@ test('the tempo', async t => {
 test('the metronome and the dial together', async t => {
     const page = await openBrowser(t);
     await page.openWith({ mode: 'notes', tempo: 120, subdivision: 4, metronomePitch: 'high' });
-    await page.setSpeakersHeard(true); // so the microphone hears the clicks
+    await page.setSpeakersHeard(1); // so the microphone hears the clicks
     await page.click('#startBtn');
     await page.click('#metronomeBtn');
     await sleep(500);
-    await page.checkEqual('high pitch, with nobody playing: the dial rests', await page.notesShown(), ['-']);
+    await page.checkEqual('high pitch, very loud, with nobody playing: the dial rests', await page.notesShown(), ['-']);
+    await page.setSpeakersHeard(0.3);
     for (const [recording, note] of [['d', 'D4'], ['e', 'E5'], ['third-finger-g', 'G4']]) {
         await page.playRecording(recording);
         await page.waitForNote(note);

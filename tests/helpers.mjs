@@ -239,8 +239,9 @@ export async function openBrowser(test) {
         playTone: frequency => page.run(frequency => fakeSound.playTone(frequency), frequency),
         playNothing: () => page.run(() => fakeSound.stop()),
 
-        // Whether the microphone also hears the metronome and the drone, as with loud speakers. It doesn't at first.
-        setSpeakersHeard: isHeard => page.run(isHeard => fakeSound.setSpeakersHeard(isHeard), isHeard),
+        // How loudly the microphone also hears the metronome and the drone, from 0 (at first) to 1. 0.3 is like loud
+        // speakers, and 1 like a phone's speaker right next to its microphone.
+        setSpeakersHeard: volume => page.run(volume => fakeSound.setSpeakersHeard(volume), volume),
 
         // Waits until the dial shows a note, e.g. "D4"
         waitForNote: name => page.waitFor(name => document.getElementById('noteName').textContent === name, name),
@@ -295,8 +296,8 @@ function setUpFakeSound() {
     const speakers = new Map(); // for every audio context of the page that makes sound: what it sends to the speakers
     let context = null;         // the audio context for the fake microphone
     let microphone = null;
-    let speakersVolume = null;  // how loud the microphone hears the speakers
-    let isSpeakersHeard = false;
+    let speakersVolume = null;  // the microphone hears the speakers through this
+    let speakersHeard = 0;      // how loudly, from 0 to 1
     let sound = null;
 
     const startMicrophone = () => {
@@ -304,7 +305,7 @@ function setUpFakeSound() {
             context = new AudioContext();
             microphone = context.createMediaStreamDestination();
             speakersVolume = context.createGain();
-            speakersVolume.gain.value = isSpeakersHeard ? 0.3 : 0;
+            speakersVolume.gain.value = speakersHeard;
             connect.call(speakersVolume, microphone);
         }
         context.resume();
@@ -342,10 +343,10 @@ function setUpFakeSound() {
             sound?.stop();
             sound = null;
         },
-        setSpeakersHeard(isHeard) {
-            isSpeakersHeard = isHeard;
+        setSpeakersHeard(volume) {
+            speakersHeard = volume;
             if (speakersVolume) {
-                speakersVolume.gain.value = isHeard ? 0.3 : 0;
+                speakersVolume.gain.value = volume;
             }
         },
         // how loud the sound going to the speakers is (root mean square), over the last 0.7 seconds

@@ -11,6 +11,7 @@ Decisions that aren't obvious from the code, by feature. The ground rules are in
     - `PEAK_THRESHOLD` (0.9): raising this instead fixed the G, but made the open A read as A / 3 (146.7 Hz) when the D string rings faintly along with it.
 - These were tuned with recordings of a real violin, kept in the git-ignored `scratch/` folder. Short clips of them are in `tests/recordings`, and the tests fail when either threshold is set to the other's value. The debug tool that downloaded raw microphone audio as a WAV file was removed again, but is in the git history.
 - `MIN_VOLUME` was lowered from 0.005 to 0.001, as a violin had to be played very loudly for an iPhone to hear it. 0.002 was much better, but not enough. The recordings also had soft notes below 0.005. In their silent parts nothing was read even at 0.0005, so it can go lower if needed. The price is reacting more to other clear sounds, such as someone playing in the next room.
+- A sound above `MAX_FREQUENCY` gives no reading. Before, it was read as a half, a third etc. of its pitch: the loud first beat of the metronome's high pitch (4500 Hz) showed as an F♯6 (1500 Hz) on a phone, once `MIN_VOLUME` was low enough to hear what was left of it after the filter. So periods that are too short have to be found first, and only then ruled out.
 - Vibrato averaging was built and then removed. Someone checking their pitch is unlikely to be using vibrato, so it wasn't worth the extra option.
 
 Known limitations:
