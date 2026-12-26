@@ -820,11 +820,15 @@
         // lowestDrone is the lowest frequency the drone may play, in Hz (when A = 440). Its 12 notes are in the octave
         // above that, just below G3 for the violin, and C3 for the others. The cello's could be an octave lower, but
         // phone speakers can barely play that.
+        //
+        // highClickFrequency is the metronome's high pitch, in Hz. It must be far above the notes people play, so that it
+        // can be kept away from the dial (see connectMicrophone()), but the lower it is, the nicer it sounds.
         const INSTRUMENTS = {
             violin: {
                 label: 'Violin',
                 minFrequency: 100,
                 lowestDrone: 194,
+                highClickFrequency: 4500,
                 strings: [
                     { name: 'G', ratio: 4 / 9 },
                     { name: 'D', ratio: 2 / 3 },
@@ -836,6 +840,7 @@
                 label: 'Viola',
                 minFrequency: 80,
                 lowestDrone: 129,
+                highClickFrequency: 3000,
                 strings: [
                     { name: 'C', ratio: 8 / 27 },
                     { name: 'G', ratio: 4 / 9 },
@@ -847,6 +852,7 @@
                 label: 'Cello',
                 minFrequency: 45,
                 lowestDrone: 129,
+                highClickFrequency: 2500,
                 strings: [
                     { name: 'C', ratio: 4 / 27 },
                     { name: 'G', ratio: 2 / 9 },
@@ -956,9 +962,10 @@
         // 0 to 1. betweenVolume is for the clicks between the beats.
         //
         // The microphone hears the metronome too, and the low clicks are in the range of the instruments, so the dial
-        // can mistake them for notes. The high clicks are far above MAX_FREQUENCY, so they can be filtered out (see
-        // connectMicrophone()). Anything higher is unpleasant to listen to, so their first beat isn't higher than the
-        // others, but louder and longer. They fade in briefly, as a sudden start contains lower sounds too.
+        // can mistake them for notes. The high clicks are above MAX_FREQUENCY, so they can be filtered out (see
+        // connectMicrophone()). Their frequency depends on the instrument: see highClickFrequency in INSTRUMENTS.
+        // Anything higher is unpleasant to listen to, so their first beat isn't higher than the others, but louder and
+        // longer. They fade in briefly, as a sudden start contains lower sounds too.
         const METRONOME_PITCHES = {
             low: {
                 frequency: 1000, firstBeatFrequency: 1600,
@@ -966,17 +973,17 @@
                 fadeIn: 0, length: 0.05, firstBeatLength: 0.05
             },
             high: {
-                frequency: 4500, firstBeatFrequency: 4500,
                 volume: 0.4, firstBeatVolume: 0.8, betweenVolume: 0.15,
                 fadeIn: 0.002, length: 0.05, firstBeatLength: 0.1
             }
         };
 
         // the filter that keeps the high clicks away from the dial: how many low pass filters in a row, and the
-        // frequency in Hz above which they remove sound. The filters also make notes a little quieter, so the volume is
-        // raised again, or quiet notes would no longer be heard (see MIN_VOLUME in pitch-detection.js).
+        // frequency above which they remove sound, as a fraction of the clicks' frequency. The filters also make notes a
+        // little quieter, so the volume is raised again, or quiet notes would no longer be heard (see MIN_VOLUME in
+        // pitch-detection.js).
         const CLICK_FILTERS = 4;
-        const CLICK_FILTER_FREQUENCY = 2600;
+        const CLICK_FILTER_RATIO = 0.578;
         const CLICK_FILTER_VOLUME = 1.5;
 
         // the sound of the drone: a warm, steady tone. DRONE_HARMONICS is how many harmonics it has, and droneHarmonic(n)
@@ -1122,7 +1129,7 @@
         }
 
         // connects the microphone to the analyser: directly, or through filters that remove the metronome's clicks while
-        // it is playing its high pitch. Called again whenever that changes.
+        // it is playing its high pitch. Called again whenever that or the instrument changes.
         function connectMicrophone() {
             if (!microphoneSource) {
                 return; // the tuner isn't running
@@ -1135,7 +1142,7 @@
                 for (let i = 0; i < CLICK_FILTERS; i++) {
                     const filter = audioContext.createBiquadFilter();
                     filter.type = 'lowpass';
-                    filter.frequency.value = CLICK_FILTER_FREQUENCY;
+                    filter.frequency.value = CLICK_FILTER_RATIO * INSTRUMENTS[instrument].highClickFrequency;
                     filter.Q.value = -3; // in decibels: the sharpest filter that doesn't make any notes louder
                     clickFilters.push(filter);
                 }
@@ -1264,7 +1271,11 @@
             const end = fadeOutStart + (isFirstBeat ? pitch.firstBeatLength : pitch.length);
 
             const beep = metronomeContext.createOscillator();
-            beep.frequency.value = isFirstBeat ? pitch.firstBeatFrequency : pitch.frequency;
+            if (metronomePitch === 'high') {
+                beep.frequency.value = INSTRUMENTS[instrument].highClickFrequency;
+            } else {
+                beep.frequency.value = isFirstBeat ? pitch.firstBeatFrequency : pitch.frequency;
+            }
             const gain = metronomeContext.createGain();
             gain.gain.setValueAtTime(0, time);
             gain.gain.linearRampToValueAtTime(volume, fadeOutStart);
@@ -1937,6 +1948,7 @@
             showOpenStringsHelp();
             showSettingsSummary();
             showDroneNote();
+            connectMicrophone(); // as the metronome's high pitch depends on the instrument
             resetReadings();
         }
 

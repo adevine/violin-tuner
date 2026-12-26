@@ -51,9 +51,11 @@ Known limitations:
 - It stops when the Tune tab is opened, as it has no Stop button there.
 - The microphone hears the clicks, and the dial can mistake them for notes. So there's a "Metronome pitch" setting:
     - Low (1000 and 1600 Hz) is the default, as it sounds nicer. While it plays and the dial is listening, a warning suggests headphones or the high pitch.
-    - High (4500 Hz) is filtered out before it reaches the dial. 5000 Hz was too piercing, so the first beat isn't higher than the others, but louder and longer.
-- The filter for the high pitch is only used while it's playing. Its settings depend on each other: at 3500 Hz instead of 2600 Hz it let loud clicks through, and without the extra volume after it, quiet notes were no longer heard.
-- Tested by mixing the clicks with recordings of a violin: no wrong notes with the high pitch, also with sixteenths at 120 bpm.
+    - High is filtered out before it reaches the dial. The first beat isn't higher than the others, but louder and longer, as anything higher is too piercing.
+- The high pitch depends on the instrument, as 4500 Hz is piercing, and only the violin needs it that high (5000 Hz was even worse). It's 3000 Hz for the viola and 2500 Hz for the cello. In a simulation, 2800 and 2200 Hz gave clearly more wrong readings over quiet notes. It was never made lower than the instrument instead, as phone speakers can barely play that, and it's too close to the lowest string to filter out.
+- The dial's range is the same for every instrument, so high notes on a viola or cello still work with the high pitch. Only very quiet ones are lost, above about 1400 Hz on the cello.
+- The filter for the high pitch is only used while it's playing. Its settings depend on each other: at 3500 Hz instead of 2600 Hz (for clicks of 4500 Hz) it let loud clicks through, and without the extra volume after it, quiet notes were no longer heard.
+- Tested by mixing the clicks with recordings of a violin: no wrong notes with the high pitch, also with sixteenths at 120 bpm. There are no recordings of a viola or cello, so those were only tested with computer-made notes.
 - Ignoring the microphone around each click doesn't work instead. A reading needs 93 milliseconds of sound, so with fast sixteenths there would be no readings at all.
 
 ## Drone

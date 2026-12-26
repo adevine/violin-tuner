@@ -39,8 +39,12 @@ test('playing and stopping', async t => {
     }
     await page.checkEqual('the dots light up', [0, 1, 2, 3].filter(beat => !lit.has(beat)), []);
 
-    await page.run(() => { fakeSound.clicks.length = 0; });
-    await page.choose('#beatsSelect', 2);
+    await page.run(() => { // all at once, so that no click of the old bar is planned in between
+        fakeSound.clicks.length = 0;
+        const select = document.getElementById('beatsSelect');
+        select.value = 2;
+        select.dispatchEvent(new Event('change'));
+    });
     await page.waitFor(() => fakeSound.clicks.length > 0);
     await page.checkEqual('changing the beats starts a new bar', (await clicks(page))[0].frequency, 1600);
 
@@ -121,5 +125,44 @@ test('the metronome and the dial together', async t => {
     await page.click('#closeSettingsBtn');
     await page.click('#startBtn');
     await page.checkEqual('the warning goes away when the dial is off', await page.isShown('#metronomeWarning'), false);
+    await page.checkEqual('there are no errors in the page', page.errors, []);
+});
+
+test('the high pitch of each instrument', async t => {
+    const page = await openBrowser(t);
+    await page.openWith({ mode: 'notes', tempo: 120, subdivision: 4, metronomePitch: 'high' });
+    await page.click('#startBtn');
+    await page.click('#metronomeBtn');
+    // switch between the instruments while the metronome and the dial are on. The notes are [name, frequency].
+    for (const [instrument, frequency, notes] of [
+        ['cello', 2500, [['C3', 130.81], ['B5', 987.77], ['E6', 1318.51]]],
+        ['viola', 3000, [['C4', 261.63], ['E6', 1318.51]]],
+        ['violin', 4500, [['G3', 196], ['E6', 1318.51]]]
+    ]) {
+        await page.playNothing();
+        await page.setSpeakersHeard(1);
+        await page.run(instrument => selectInstrument(instrument), instrument);
+        await sleep(300); // after any clicks that were already planned
+        await page.waitForNote('-'); // the dial holds the last note for a moment
+        await page.run(() => { fakeSound.clicks.length = 0; });
+        await page.checkEqual(`${instrument}, very loud, with nobody playing: the dial rests`, await page.notesShown(), ['-']);
+        await page.checkEqual(`${instrument}: every click is ${frequency} Hz`,
+            [...new Set((await clicks(page)).map(click => click.frequency))], [frequency]);
+        // the dial alone can't show whether the filter works, as it also ignores sounds that are too high, and smooths over
+        // wrong readings. So measure how much of the clicks gets through the filter.
+        const heard = await page.run(frequency => clickFilters.filter(filter => filter instanceof BiquadFilterNode)
+            .reduce((level, filter) => {
+                const response = new Float32Array(1);
+                filter.getFrequencyResponse(new Float32Array([frequency]), response, new Float32Array(1));
+                return level * response[0];
+            }, 1), frequency);
+        await page.check(`${instrument}: the filter removes the clicks`, heard < 0.02, heard);
+        await page.setSpeakersHeard(0.3);
+        for (const [name, noteFrequency] of notes) {
+            await page.playTone(noteFrequency);
+            await page.waitForNote(name);
+            await page.checkEqual(`${instrument}, playing ${name}: the dial stays on it`, await page.notesShown(), [name]);
+        }
+    }
     await page.checkEqual('there are no errors in the page', page.errors, []);
 });
